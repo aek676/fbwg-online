@@ -3,78 +3,29 @@
 import type { Page } from "playwright-core";
 
 import type { Vec2 } from "../../src/game/types.ts";
-import { type Computer, twoComputers } from "./computers.ts";
-import { type Frame, installHelpers } from "./page.ts";
+import type { Computer } from "./computers.ts";
+import type { Frame } from "./page.ts";
+import {
+  a,
+  args,
+  b,
+  both,
+  check,
+  enterRoom,
+  hold,
+  openMenu,
+  playing,
+  run,
+  status,
+  until,
+} from "./session.ts";
 
-const [ping, jitter, loss, ...parts] = process.argv.slice(2);
-const { a, b, close } = await twoComputers({
-  headless: true,
-  ping: Number(ping),
-  jitter: Number(jitter),
-  loss: Number(loss),
-});
-let failures = 0;
-
-const wants = (part: string) => parts.length === 0 || parts.includes(part);
-const both = <T>(fn: () => T) => Promise.all([a.page.evaluate(fn), b.page.evaluate(fn)]);
-const status = (page: Page) => page.locator("#fbwg-online #status").textContent();
+const wants = (part: string) => args.length === 0 || args.includes(part);
 const near = (p: Vec2, q: Vec2 | undefined, max: number) =>
   q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < max;
 
-function check(name: string, ok: boolean, detail: unknown = "") {
-  if (!ok) failures++;
-  const text = typeof detail === "string" ? detail : JSON.stringify(detail);
-  console.log(`${ok ? "ok  " : "FAIL"} ${name} ${text}`);
-}
-
-/** Checks that something becomes true in both games. */
-async function until(name: string, condition: () => unknown, timeout = 15_000) {
-  const wait = ({ page }: Computer) =>
-    page.waitForFunction(condition, null, { timeout }).then(
-      () => true,
-      () => false,
-    );
-  const [okA, okB] = await Promise.all([wait(a), wait(b)]);
-  check(name, okA && okB, okA && okB ? "" : `(a: ${okA}, b: ${okB})`);
-}
-
-async function hold(page: Page, key: string, ms: number) {
-  await page.keyboard.down(key);
-  await Bun.sleep(ms);
-  await page.keyboard.up(key);
-}
-
-const playing = () => window.fbwg?.sync.running && !helpers.game().physics.box2d.paused;
-
-async function enterRoom() {
-  await both(installHelpers);
-  await a.page.click("#fbwg-online #create");
-  await a.page.waitForFunction(() => {
-    const panel = document.querySelector("#fbwg-online")?.shadowRoot;
-    return panel?.getElementById("status")?.textContent?.startsWith("Sala");
-  });
-  const code = (await status(a.page))?.match(/Sala (\w+)/)?.[1] ?? "";
-  await b.page.fill("#fbwg-online #code", code);
-  await b.page.click("#fbwg-online #join");
-  await until("room connects", () => window.fbwg?.sync.online);
-}
-
 async function startLevel() {
-  await until("game loads", () => {
-    const game = helpers.game() as unknown as {
-      state: { current: string };
-      load: { hasLoaded: boolean };
-    };
-    return game.state.current === "load" && game.load.hasLoaded;
-  });
-  await both(() => {
-    (helpers.game() as unknown as { config: { devSkipAds: boolean } }).config.devSkipAds = true;
-    // The visible button needs a third-party script that the tests block.
-    h5branding.SplashLoader.getInstance().onPlayButtonClick();
-  });
-  await until("menu opens", () =>
-    ["menu", "levelMenu", "level"].includes(helpers.game().state.current),
-  );
+  await openMenu();
   await a.page.evaluate(() => {
     const game = helpers.game();
     const temple = game.progress?.get("temples")[0];
@@ -285,18 +236,10 @@ async function testRules() {
   await until("both finish", finished, 10_000);
 }
 
-try {
+await run(async () => {
   await enterRoom();
   await startLevel();
   if (wants("move")) await testMovement();
   if (wants("objects")) await testObjects();
   if (wants("rules")) await testRules();
-} catch (error) {
-  const [statusA, statusB] = await Promise.all([status(a.page), status(b.page)]);
-  check(String(error).split("\n")[0] ?? "", false, `(a: ${statusA} | b: ${statusB})`);
-}
-for (const [name, { errors }] of Object.entries({ a, b }))
-  for (const error of new Set(errors)) check(`no page errors in ${name}`, false, error);
-await close();
-console.log(failures ? `${failures} failures` : "all ok");
-process.exit(failures ? 1 : 0);
+});

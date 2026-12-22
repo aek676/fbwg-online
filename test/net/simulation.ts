@@ -2,7 +2,7 @@
 // link with delay, jitter and loss. Everything is derived from a seed.
 
 import { PlaybackClock } from "../../src/net/clock.ts";
-import { SharedObjects } from "../../src/net/objects.ts";
+import { LET_GO, SharedObjects } from "../../src/net/objects.ts";
 import type { Pose, Snapshot } from "../../src/net/protocol.ts";
 import { Track } from "../../src/net/track.ts";
 
@@ -59,19 +59,24 @@ export function simulate(network: Network, seed = 1) {
   const players = [player(true), player(false)] as const;
   // Who is touching each object; changes now and then, sometimes both at once.
   const touching = Array.from({ length: OBJECTS }, () => [false, false]);
+  const lastTouch = Array.from({ length: OBJECTS }, () => [-Infinity, -Infinity]);
   const lastAlone = Array.from({ length: OBJECTS }, () => 0);
 
   for (let frame = 0; frame * FRAME < DURATION; frame++) {
-    const calm = frame * FRAME > DURATION - CALM;
+    const start = frame * FRAME;
+    const calm = start > DURATION - CALM;
     touching.forEach((touch, index) => {
       for (const who of [0, 1]) if (next() < 0.03) touch[who] = next() < 0.4;
       if (calm) touch.fill(false);
-      if (touch[0] !== touch[1]) lastAlone[index] = touch[0] ? 0 : 1;
+      const last = lastTouch[index] as number[];
+      for (const who of [0, 1]) if (touch[who]) last[who] = start;
+      for (const who of [0, 1])
+        if (touch[who] && start - (last[1 - who] as number) >= LET_GO) lastAlone[index] = who;
     });
 
     players.forEach((me, who) => {
       const other = players[1 - who] as (typeof players)[number];
-      const now = frame * FRAME + who * 7; // the screens are not in step
+      const now = start + who * 7; // the screens are not in step
       const local = now + me.offset;
 
       me.inbox.sort((a, b) => a.arrives - b.arrives);
@@ -95,7 +100,7 @@ export function simulate(network: Network, seed = 1) {
       }
 
       touching.forEach((touch, index) => {
-        me.objects.touch(index, touch[who] === true, touch[1 - who] === true);
+        me.objects.touch(index, touch[who] === true, touch[1 - who] === true, start);
       });
       const snapshot: Snapshot = {
         round: 1,

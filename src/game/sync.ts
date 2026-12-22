@@ -11,9 +11,17 @@ interface SharedDiamond {
   take(character: Character): void;
 }
 
+/** A moving part of a device. The parts of one device change owner together. */
+interface Part {
+  body: Body;
+  siblings: Body[]; // all the parts of the device, this one too
+}
+
 /** These follow from the other bodies, so both copies work them out alone. */
-const DERIVED_DEVICES = ["platform", "pusher", "timedpusher", "lightpusher"];
+const DERIVED_DEVICES = ["pusher", "timedpusher", "lightpusher"];
 const SNAP_DISTANCE = 1.5;
+const STUCK_DISTANCE = 0.1;
+const STUCK_TIME = 0.3; // seconds
 
 /**
  * Keeps two copies of the game equal. Each player simulates their own
@@ -27,8 +35,10 @@ export class Sync implements TransportListener {
   local!: Character;
   private remote!: Character;
   private rounds: Rounds;
-  private shared: { bodies: Body[]; owners: SharedObjects } | undefined;
+  private shared: { parts: Part[]; owners: SharedObjects } | undefined;
   private track = new Track();
+  private goal: Pose | undefined; // where the remote character had to be in the last frame
+  private stuck = 0; // seconds that something has kept it from getting there
   private paused = false;
   private killRemote = () => {};
   private finish = () => {};
@@ -195,13 +205,13 @@ export class Sync implements TransportListener {
     this.local = this.isHost ? level.pers1 : level.pers2;
     this.remote = this.isHost ? level.pers2 : level.pers1;
     this.track = new Track();
+    this.goal = undefined;
     this.shared = undefined;
     if (!this.online) return;
 
     this.setupControls();
-    this.remote.body.data.SetGravityScale(0);
-    const bodies = level.objects.flatMap(sharedBody);
-    this.shared = { bodies, owners: new SharedObjects(bodies.length, this.isHost) };
+    const parts = level.objects.flatMap(partsOf);
+    this.shared = { parts, owners: new SharedObjects(parts.length, this.isHost) };
     this.diamonds = this.game.layers.underGround.children
       .filter((child): child is Diamond => child.grabbed !== undefined)
       .map((diamond, index) => this.shareDiamond(diamond, index));
@@ -309,7 +319,7 @@ export class Sync implements TransportListener {
       this.drive(this.remote.body.data, goal, dt);
     }
     const { shared } = this;
-    shared?.bodies.forEach((body, index) => {
+    shared?.parts.forEach(({ body }, index) => {
       const target = shared.owners.target(index, time);
       if (target) place(body, target);
     });
@@ -320,7 +330,13 @@ export class Sync implements TransportListener {
     const now = body.GetPosition();
     const [dx, dy] = [goal.x - now.x, goal.y - now.y];
     body.m_force.SetZero();
-    if (Math.hypot(dx, dy) > SNAP_DISTANCE) {
+    // While moving, being held back is normal: both may be pushing the same box.
+    const resting = Math.hypot(goal.vx, goal.vy) < 0.5;
+    const missed = this.goal ? Math.hypot(this.goal.x - now.x, this.goal.y - now.y) : 0;
+    this.stuck = resting && missed > STUCK_DISTANCE ? this.stuck + dt : 0;
+    this.goal = goal;
+    if (Math.hypot(dx, dy) > SNAP_DISTANCE || this.stuck > STUCK_TIME) {
+      this.stuck = 0;
       this.stats.snaps++;
       body.SetTransformXYRadians(goal.x, goal.y, body.GetAngle());
       body.SetLinearVelocity(new box2d.b2Vec2(goal.vx, goal.vy));
@@ -335,24 +351,36 @@ export class Sync implements TransportListener {
     const mine = touching(this.local.body.data);
     const theirs = touching(this.remote.body.data);
     const { shared } = this;
-    shared?.bodies.forEach((body, index) => {
-      shared.owners.touch(index, mine.has(body), theirs.has(body));
+    const time = performance.now();
+    shared?.parts.forEach(({ siblings }, index) => {
+      const touched = (bodies: Set<Body>) => siblings.some((body) => bodies.has(body));
+      shared.owners.touch(index, touched(mine), touched(theirs), time);
     });
     const { left, right, up } = this.local.cursors;
     this.transport.sendSnapshot({
       round: this.round,
-      time: performance.now(),
+      time,
       keys: Number(left.isDown) + Number(right.isDown) * 2 + Number(up.isDown) * 4,
       pose: poseOf(this.local.body.data),
-      objects: shared?.owners.owned((index) => poseOf(shared.bodies[index] as Body)) ?? [],
+      objects: shared?.owners.owned((index) => poseOf((shared.parts[index] as Part).body)) ?? [],
     });
   }
 }
 
-function sharedBody(device: Device): Body[] {
-  const body = device.body?.data;
-  if (body?.GetType() !== box2d.b2BodyType.b2_dynamicBody) return [];
-  return DERIVED_DEVICES.includes(device.options.type) ? [] : [body];
+/** The parts of a device that both players have to share. */
+function partsOf(device: Device): Part[] {
+  if (DERIVED_DEVICES.includes(device.options.type)) return [];
+  const siblings = bodiesOf(device).filter(
+    (body) => body.GetType() === box2d.b2BodyType.b2_dynamicBody,
+  );
+  return siblings.map((body) => ({ body, siblings }));
+}
+
+function bodiesOf({ body, joint, platform, platform1, platform2 }: Device): Body[] {
+  if (platform1 && platform2) return [platform1.body.data, platform2.body.data]; // pulley
+  if (platform) return [platform.body.data]; // hanging platform
+  const own = body?.data ?? joint?.GetBodyA(); // a seesaw only keeps its plank in the joint
+  return own ? [own] : [];
 }
 
 function place(body: Body, goal: Pose) {

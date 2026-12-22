@@ -1,13 +1,17 @@
-// Boxes and levers. Each one is simulated by the last player who touched it, who
-// sends its pose; the other one replays it.
+// Boxes, levers, platforms… Each one is simulated by the last player who touched it,
+// who sends its pose; the other one replays it.
 
 import type { ObjectState, Pose } from "./protocol.ts";
 import { Track } from "./track.ts";
+
+/** Characters bounce a little on what they stand on, which is not letting go of it. */
+export const LET_GO = 300; // ms
 
 interface SharedObject {
   mine: boolean;
   version: number; // increases with every change of owner
   track: Track; // what the other player sent, while it is theirs
+  touchedByThem: number; // when, in ms
 }
 
 /** Who owns each object of a level, known by its index. */
@@ -22,13 +26,16 @@ export class SharedObjects {
       mine: isHost,
       version: 0,
       track: new Track(),
+      touchedByThem: -Infinity,
     }));
   }
 
-  /** Call every frame with who is touching each object. */
-  touch(index: number, byMe: boolean, byThem: boolean) {
+  /** Call every frame with who is touching each object. `time` is in ms, of any clock. */
+  touch(index: number, byMe: boolean, byThem: boolean, time: number) {
     const object = this.objects[index];
-    if (!object || object.mine || !byMe || byThem) return;
+    if (!object) return;
+    if (byThem) object.touchedByThem = time;
+    if (object.mine || !byMe || time - object.touchedByThem < LET_GO) return;
     object.mine = true;
     object.version++;
   }

@@ -37,10 +37,12 @@ mise tasks                 # lists the tasks
 - `mise run build` builds the extension into `dist/`, ready for **Load unpacked**.
 - `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
 - `mise run match [ping] [jitter] [loss]` plays an automatic match between two simulated computers.
+- `mise run levels [forest_01...]` plays something in every level, or only in those, and compares both
+  games. All of them take several minutes.
 - `mise run connect` tests the connection alone, without the game.
 - `mise run try [ping] [jitter] [loss]` lets you play against yourself in two windows.
 
-Only the last three need anything else: Linux and [Podman](https://podman.io). If you don't have it,
+Only the last four need anything else: Linux and [Podman](https://podman.io). If you don't have it,
 `mise bootstrap packages apply` installs it on Fedora, Debian and Ubuntu. Each simulated computer is
 a container, built the first time from `test/match/Containerfile`. `try` shows its windows on your
 Wayland session.

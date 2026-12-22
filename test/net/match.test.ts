@@ -26,7 +26,7 @@ describe.each(NETWORKS)("match with $delay ms, $jitter ms jitter, $loss % loss",
     for (const { owners, lastAlone } of results) {
       const indexes = [...owners.host, ...owners.guest].map((o) => o.index).sort();
       expect(indexes).toEqual([0, 1, 2]);
-      // The last one to touch an object on their own keeps it.
+      // The last one to touch an object once the other let go of it keeps it.
       lastAlone.forEach((who, index) => {
         const mine = who === 0 ? owners.host : owners.guest;
         expect(mine.map((o) => o.index)).toContain(index);
