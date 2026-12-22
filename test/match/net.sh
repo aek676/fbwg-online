@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Runs a command between two simulated computers, "a" and "b", each with its own
-# network. Usage: test/net.sh <one-way delay ms> <jitter ms> <loss %> <command...>
+# network. Usage: test/match/net.sh <one-way delay ms> <jitter ms> <loss %> <command...>
 set -euo pipefail
+for tool in pasta ip tc nft; do
+  command -v $tool > /dev/null && continue
+  [[ -f /run/.toolboxenv ]] && { echo "$tool is missing, run test/match/toolbox.sh" >&2; exit 1; }
+  # Not installed here, so use the toolbox.
+  exec toolbox run -c "${FBWG_TOOLBOX:-fbwg}" "$(realpath "$0")" "$@"
+done
 if [[ -z ${FBWG_NET:-} ]]; then
   export FBWG_NET=1
   # pasta gives us a private network with internet access and no real privileges.
