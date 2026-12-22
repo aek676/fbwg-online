@@ -1,7 +1,4 @@
 // A tiny Nostr relay for the tests: it forwards events and stores nothing.
-import fs from "node:fs";
-import path from "node:path";
-
 interface Filter {
   kinds: number[];
   "#x": string[];
@@ -13,16 +10,13 @@ interface Event {
 }
 type Request = ["REQ", string, Filter] | ["CLOSE", string] | ["EVENT", Event];
 
-/** Listens on wss with a self-signed certificate, kept in `dir`. */
-export function startRelay(dir: string, port: number) {
-  const [key, cert] = [path.join(dir, "relay-key.pem"), path.join(dir, "relay-cert.pem")];
-  const options = "req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test".split(" ");
-  Bun.spawnSync(["openssl", ...options, "-keyout", key, "-out", cert]);
+/** Listens on wss, on any free port. */
+export function startRelay(tls: { key: string; cert: string }) {
   const clients = new Map<Bun.ServerWebSocket, Map<string, Filter>>();
 
   return Bun.serve({
-    port,
-    tls: { key: fs.readFileSync(key), cert: fs.readFileSync(cert) },
+    port: 0,
+    tls,
     fetch: (request, server) =>
       server.upgrade(request) ? undefined : new Response("Not found", { status: 404 }),
     websocket: {
