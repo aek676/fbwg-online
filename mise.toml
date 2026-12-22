@@ -12,6 +12,13 @@ try = { run = "test/match/try.sh", description = "Play against yourself in two w
 description = "Check types, lint, format and unit tests"
 run = ["bun check", "bun lint --max-warnings=0", "bun fmt --check", "bun test"]
 
+[tasks.connect]
+description = "Test the connection between two simulated computers"
+run = [
+  'flock /tmp/fbwg-match-$(id -u).lock test/match/net.sh 25 5 0.25 bun test/room/connect.ts',
+  'flock /tmp/fbwg-match-$(id -u).lock test/match/net.sh 50 20 3 bun test/room/connect.ts',
+]
+
 [tasks.toolbox]
 description = "Create the toolbox where match and try run"
 run = "test/match/toolbox.sh"

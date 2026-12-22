@@ -1,31 +1,43 @@
 import "./amd-guard.ts"; // must run before the game loads
 import { Sync } from "./game/sync.ts";
+import type { Transport } from "./net/transport.ts";
 import { type Panel, showPanel } from "./panel.ts";
-import { newCode, Room } from "./room.ts";
+import { newCode, openRoom, type RoomStatus } from "./room/index.ts";
 
 declare global {
   interface Window {
-    fbwg?: { sync: Sync; room: Room }; // for the match test
+    fbwg?: { sync: Sync; room: Transport }; // for the match test
   }
 }
+
+const STATUS: Record<RoomStatus, string> = {
+  searching: "esperando a tu amigo",
+  connected: "conectado",
+  reconnecting: "conexión perdida, reconectando…",
+  full: "la sala está llena",
+  blocked: "vuestras redes no permiten la conexión directa",
+};
 
 function play(panel: Panel, isHost: boolean, code: string) {
   const game = "Phaser" in window ? Phaser.GAMES.find(Boolean) : undefined;
   if (!game?.progress) return panel.status("Espera a que cargue el juego");
   panel.hideSetup();
-  panel.status("Conectando…");
-  const room = new Room(
+  const show = (text: string) => panel.status(`Sala ${code} · ${text}`);
+  const room = openRoom({
     code,
     isHost,
-    {
+    listener: {
       onConnect: () => sync.onConnect(),
       onDisconnect: () => sync.onDisconnect(),
       onSnapshot: (snapshot) => sync.onSnapshot(snapshot),
       onEvent: (event) => sync.onEvent(event),
     },
-    panel.status,
-  );
+    onStatus: (status) => show(STATUS[status]),
+  });
   const sync: Sync = new Sync(game, isHost, room);
+  setInterval(() => {
+    if (sync.online && room.ping !== undefined) show(`${room.ping} ms`);
+  }, 1000);
   window.fbwg = { sync, room };
 }
 
