@@ -29,10 +29,27 @@ jobs:
           path: dist/
           retention-days: 5
 
+  # Plays a real match between two simulated computers.
+  match:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: bun install --frozen-lockfile
+      # The game files. The image of the computers is built every time: caching it saves little.
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: game-${{ hashFiles('test/match/computers.ts') }}
+      # The containers have no privileges to load it, and need it to delay their packets.
+      - run: sudo modprobe sch_netem
+      - run: mise run match
+
   # Every merge into main becomes a version, with the extension as a zip.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, match]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency: release

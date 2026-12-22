@@ -1,13 +1,18 @@
 // Plays a real match between two simulated computers and compares both games.
-// Usage: net.sh <delay> <jitter> <loss> bun play.ts [move] [objects] [rules]
+// Usage: bun play.ts <ping ms> <jitter ms> <loss %> [move] [objects] [rules]
 import type { Page } from "playwright-core";
 
 import type { Vec2 } from "../../src/game/types.ts";
 import { type Computer, twoComputers } from "./computers.ts";
 import { type Frame, installHelpers } from "./page.ts";
 
-const parts = process.argv.slice(2);
-const { a, b, close } = await twoComputers({ headless: true });
+const [ping, jitter, loss, ...parts] = process.argv.slice(2);
+const { a, b, close } = await twoComputers({
+  headless: true,
+  ping: Number(ping),
+  jitter: Number(jitter),
+  loss: Number(loss),
+});
 let failures = 0;
 
 const wants = (part: string) => parts.length === 0 || parts.includes(part);
@@ -164,6 +169,26 @@ function biggestStep(frames: Frame[], who: "fireboy" | "watergirl") {
   return Math.max(...steps);
 }
 
+// How long things take to move depends on the frame rate: no fixed times.
+
+/** Holds a key until something happens. If it never does, the next check says so. */
+async function holdUntil(page: Page, key: string, reaction: () => Promise<unknown>) {
+  await page.keyboard.down(key);
+  await reaction().catch(() => {});
+  await page.keyboard.up(key);
+}
+
+/** Waits until what `read` returns stops changing in both games. */
+async function atRest(read: () => unknown) {
+  let last: unknown;
+  for (let i = 0; i < 40; i++) {
+    const now = await both(read);
+    if (Bun.deepEquals(now, last)) return;
+    last = now;
+    await Bun.sleep(500);
+  }
+}
+
 /** The guest moves things that both can touch. */
 async function testObjects() {
   await b.page.evaluate(() => {
@@ -171,8 +196,9 @@ async function testObjects() {
     helpers.jump(x - 2.5, y + 0.3);
   });
   await Bun.sleep(500);
-  await hold(b.page, "a", 900);
-  await Bun.sleep(1800);
+  const pulled = () => helpers.device("lever")?.state === 1;
+  await holdUntil(b.page, "a", () => b.page.waitForFunction(pulled));
+  await atRest(() => helpers.world().platforms);
   let [worldA, worldB] = await both(() => helpers.world());
   check("guest moves the lever", worldA.lever === 1 && worldB.lever === 1);
   check(
@@ -187,8 +213,12 @@ async function testObjects() {
     helpers.jump(x + 2.2, y);
   });
   await Bun.sleep(400);
-  await hold(b.page, "d", 1200);
-  await Bun.sleep(1200);
+  const pushed = (from: Vec2) => {
+    const { x, y } = helpers.world().box;
+    return Math.hypot(x - from.x, y - from.y) > 1;
+  };
+  await holdUntil(b.page, "d", () => b.page.waitForFunction(pushed, before));
+  await atRest(() => helpers.world().box);
   [worldA, worldB] = await both(() => helpers.world());
   check("guest moves the box", !near(before, worldB.box, 0.5));
   check("box matches", near(worldA.box, worldB.box, 0.15), [worldA.box, worldB.box]);

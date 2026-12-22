@@ -5,8 +5,6 @@ bun = "1.5.0"
 build = { run = "bun scripts/build.ts", description = "Build the extension into dist/" }
 fix = { run = ["bun lint --fix", "bun fmt"], description = "Repair lint problems and format" }
 release = { run = "bun scripts/release.ts", description = "Publish a new version (only GitHub Actions does this): [--dry-run]" }
-match = { run = "test/match/match.sh", description = "Play an automatic match: [ping] [jitter] [loss]" }
-try = { run = "test/match/try.sh", description = "Play against yourself in two windows: [ping] [jitter] [loss]" }
 
 [tasks.check]
 description = "Check types, lint, format and unit tests"
@@ -15,10 +13,17 @@ run = ["bun check", "bun lint --max-warnings=0", "bun fmt --check", "bun test"]
 [tasks.connect]
 description = "Test the connection between two simulated computers"
 run = [
-  'flock /tmp/fbwg-match-$(id -u).lock test/match/net.sh 25 5 0.25 bun test/room/connect.ts',
-  'flock /tmp/fbwg-match-$(id -u).lock test/match/net.sh 50 20 3 bun test/room/connect.ts',
+  'flock -o /tmp/fbwg-match-$(id -u).lock bun test/room/connect.ts 50 5 0.25',
+  'flock -o /tmp/fbwg-match-$(id -u).lock bun test/room/connect.ts 100 20 3',
 ]
 
-[tasks.toolbox]
-description = "Create the toolbox where match and try run"
-run = "test/match/toolbox.sh"
+[tasks.match]
+description = "Play an automatic match: [ping] [jitter] [loss]"
+depends = "build"
+# One match at a time: two would slow each other down and spoil the latency.
+run = "flock -o /tmp/fbwg-match-$(id -u).lock bun test/match/match.ts"
+
+[tasks.try]
+description = "Play against yourself in two windows: [ping] [jitter] [loss]"
+depends = "build"
+run = "bun test/match/try.ts"

@@ -40,12 +40,9 @@ mise tasks                 # lists the tasks
 - `mise run connect` tests the connection alone, without the game.
 - `mise run try [ping] [jitter] [loss]` lets you play against yourself in two windows.
 
-Only the last three need anything else: Linux, Chromium and some network tools. They are system
-packages, so `mise install` leaves them out and `mise.match.toml` lists them. To install them:
-
-- On Fedora Atomic, which comes with `toolbox`: `mise run toolbox` puts them in a container, without
-  touching the system. The tasks then use it by themselves.
-- On other Fedora systems: `mise -E match bootstrap packages apply`.
+Only the last three need anything else: Linux and [Podman](https://podman.io). Each simulated
+computer is a container, built the first time from `test/match/Containerfile`. `try` shows its
+windows on your Wayland session.
 
 Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
 the rest raise the patch number.

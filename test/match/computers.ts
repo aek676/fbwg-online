@@ -1,68 +1,69 @@
 // Starts two browsers with the extension, one on each simulated computer.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
-import { chromium, type Page, type Route } from "playwright-core";
+import type { BrowserContext, Page, Route } from "playwright-core";
 
 import { startRelay } from "../room/relay.ts";
+import {
+  createComputers,
+  HOST,
+  type LaunchOptions,
+  type Network,
+  type Side,
+} from "./containers.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const cache = path.join(root, ".cache");
 const GAME =
   "https://html5.gamedistribution.com/rvvASMiM/a55c9cc9c21e4fc683c8c6857f3d0c75/index.html";
-const BROWSER = process.env.CHROMIUM ?? "chromium-browser";
 
 export interface Computer {
   page: Page;
   errors: string[];
 }
 
-interface Options {
+interface Options extends Network {
   headless: boolean;
   beforeLoad?: () => void;
 }
 
 export async function twoComputers(options: Options) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fbwg-"));
-  startRelay(tmp, 9000); // puts both players in touch
-  const [a, b] = await Promise.all([
-    open(tmp, "a", "10.77.1.1", options),
-    open(tmp, "b", "10.77.2.1", options),
-  ]);
+  const extension = path.join(root, "dist");
+  const { headless, ping, jitter, loss } = options;
+  const computers = createComputers({ ping, jitter, loss, window: !headless, mounts: [extension] });
+  const relay = startRelay(computers.certificate()); // puts both players in touch
+  const start = async (side: Side) => {
+    const context = await computers.launch(side, browserOptions(extension, headless));
+    return open(context, `wss://${HOST}:${relay.port}`, options);
+  };
+  const [a, b] = await Promise.all([start("a"), start("b")]);
   const close = async () => {
     await Promise.all([a, b].map(({ page }) => page.context().close()));
-    fs.rmSync(tmp, { recursive: true, force: true });
+    relay.stop(true);
+    computers.close();
   };
   return { a, b, close };
 }
 
-async function open(tmp: string, side: string, gateway: string, options: Options) {
-  const browser = path.join(tmp, `browser-${side}`);
-  const script = `#!/bin/sh\nexec ip netns exec ${side} ${BROWSER} "$@"\n`;
-  fs.writeFileSync(browser, script, { mode: 0o755 });
-  const extension = path.join(root, "dist");
-  const context = await chromium.launchPersistentContext(path.join(tmp, side), {
-    executablePath: browser,
-    headless: options.headless,
-    ignoreHTTPSErrors: true,
-    viewport: options.headless ? { width: 800, height: 500 } : null,
+function browserOptions(extension: string, headless: boolean): LaunchOptions {
+  return {
+    headless,
+    viewport: headless ? { width: 800, height: 500 } : null,
     ignoreDefaultArgs: ["--disable-extensions"],
     args: [
       `--disable-extensions-except=${extension}`,
       `--load-extension=${extension}`,
-      "--no-sandbox",
       "--mute-audio",
       "--use-angle=gl-egl",
       "--ignore-gpu-blocklist",
-      // The simulated network has private addresses only.
-      "--disable-features=WebRtcHideLocalIpsWithMdns,LocalNetworkAccessChecks,LocalNetworkAccessChecksWebRTC",
-      "--disable-background-timer-throttling",
-      "--disable-renderer-backgrounding",
       "--disable-backgrounding-occluded-windows",
     ],
-  });
+  };
+}
+
+async function open(context: BrowserContext, relay: string, options: Options) {
   await context.route("**/*", serve);
   const page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(8000);
@@ -72,7 +73,7 @@ async function open(tmp: string, side: string, gateway: string, options: Options
     if (error.message.endsWith("reading 'add')")) return;
     computer.errors.push(error.stack ?? error.message);
   });
-  const servers = { urls: [`wss://${gateway}:9000`], iceServers: [] };
+  const servers = { urls: [relay], iceServers: [] };
   await page.addInitScript((s) => localStorage.setItem("fbwg-relay", s), JSON.stringify(servers));
   if (options.beforeLoad) await page.addInitScript(options.beforeLoad);
   await page.goto(GAME);
@@ -83,7 +84,7 @@ async function open(tmp: string, side: string, gateway: string, options: Options
 /** Game files are downloaded once; ads and trackers are blocked. */
 async function serve(route: Route) {
   const url = new URL(route.request().url());
-  if (url.hostname.startsWith("10.77.")) return route.continue();
+  if (url.hostname === HOST) return route.continue();
   if (url.hostname !== "html5.gamedistribution.com") return route.abort();
   const file = path.join(cache, createHash("sha1").update(url.pathname).digest("hex"));
   if (!fs.existsSync(file)) {
