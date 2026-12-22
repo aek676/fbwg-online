@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { PeerServer } from "peer";
 import { chromium, type Page, type Route } from "playwright-core";
+
+import { startRelay } from "../room/relay.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const cache = path.join(root, ".cache");
@@ -25,7 +26,7 @@ interface Options {
 
 export async function twoComputers(options: Options) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fbwg-"));
-  startSignaling(tmp);
+  startRelay(tmp, 9000); // puts both players in touch
   const [a, b] = await Promise.all([
     open(tmp, "a", "10.77.1.1", options),
     open(tmp, "b", "10.77.2.1", options),
@@ -35,17 +36,6 @@ export async function twoComputers(options: Options) {
     fs.rmSync(tmp, { recursive: true, force: true });
   };
   return { a, b, close };
-}
-
-/** The server that puts both players in touch. */
-function startSignaling(tmp: string) {
-  const [key, cert] = [path.join(tmp, "key.pem"), path.join(tmp, "cert.pem")];
-  const options = "req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test".split(" ");
-  Bun.spawnSync(["openssl", ...options, "-keyout", key, "-out", cert]);
-  PeerServer({
-    port: 9000,
-    ssl: { key: fs.readFileSync(key, "utf8"), cert: fs.readFileSync(cert, "utf8") },
-  });
 }
 
 async function open(tmp: string, side: string, gateway: string, options: Options) {
@@ -82,14 +72,8 @@ async function open(tmp: string, side: string, gateway: string, options: Options
     if (error.message.endsWith("reading 'add')")) return;
     computer.errors.push(error.stack ?? error.message);
   });
-  const server = {
-    host: gateway,
-    port: 9000,
-    path: "/",
-    secure: true,
-    config: { iceServers: [] },
-  };
-  await page.addInitScript((s) => localStorage.setItem("fbwg-server", s), JSON.stringify(server));
+  const servers = { urls: [`wss://${gateway}:9000`], iceServers: [] };
+  await page.addInitScript((s) => localStorage.setItem("fbwg-relay", s), JSON.stringify(servers));
   if (options.beforeLoad) await page.addInitScript(options.beforeLoad);
   await page.goto(GAME);
   await page.waitForFunction(() => window.Phaser?.GAMES[0]?.progress, null, { timeout: 30_000 });

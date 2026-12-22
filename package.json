@@ -5,11 +5,10 @@
   "description": "Online co-op for Fireboy & Watergirl 1, directly between two browsers",
   "license": "MIT",
   "dependencies": {
-    "peerjs": "^1.5.5"
+    "trystero": "^0.27.0"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
-    "peer": "^1.0.2",
     "playwright-core": "^1.66.1"
   }
 }

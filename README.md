@@ -7,6 +7,9 @@ The game runs on both computers and only positions travel, directly between the
 two browsers. Your own character reacts at once, and you see your friend with
 about 70 ms of delay on a normal home connection.
 
+The two browsers find each other with [Trystero](https://github.com/dmotz/trystero), through public
+relays that only see encrypted messages.
+
 Unofficial fan project, not affiliated with the authors of the game. This
 repository contains no game files: the tests download them into `.cache/`.
 
@@ -34,13 +37,14 @@ mise tasks                 # lists the tasks
 - `mise run build` builds the extension into `dist/`, ready for **Load unpacked**.
 - `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
 - `mise run match [ping] [jitter] [loss]` plays an automatic match between two simulated computers.
+- `mise run connect` tests the connection alone, without the game.
 - `mise run try [ping] [jitter] [loss]` lets you play against yourself in two windows.
 
-Only the last two need anything else: Linux, Chromium and some network tools. They are system
+Only the last three need anything else: Linux, Chromium and some network tools. They are system
 packages, so `mise install` leaves them out and `mise.match.toml` lists them. To install them:
 
 - On Fedora Atomic, which comes with `toolbox`: `mise run toolbox` puts them in a container, without
-  touching the system. Both tasks then use it by themselves.
+  touching the system. The tasks then use it by themselves.
 - On other Fedora systems: `mise -E match bootstrap packages apply`.
 
 Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
