@@ -21,10 +21,11 @@ describe("SharedObjects", () => {
 
   test("the last to touch owns it, unless the other one is touching too", () => {
     const { host, guest, states } = players();
-    guest.touch(0, true, true);
+    guest.touch(0, true, true, 0);
+    guest.touch(0, true, false, 100); // the other one only bounced
     expect(states(guest)).toHaveLength(0);
-    guest.touch(0, true, false);
-    guest.touch(0, true, false);
+    guest.touch(0, true, false, 400);
+    guest.touch(0, true, false, 416);
     expect(states(guest)).toMatchObject([{ index: 0, version: 1 }]);
     host.receive(10, states(guest, 5));
     expect(states(host)).toHaveLength(0);
@@ -34,13 +35,13 @@ describe("SharedObjects", () => {
   test("both taking it in turns, faster than the network, ends with one owner", () => {
     const { host, guest, states } = players();
     const stale = states(host, 1);
-    guest.touch(0, true, false); // version 1, the host does not know yet
+    guest.touch(0, true, false, 0); // version 1, the host does not know yet
     guest.receive(0, stale);
     expect(states(guest)).toHaveLength(1);
 
     const first = states(guest, 2);
     host.receive(10, first);
-    host.touch(0, true, false); // takes it back: version 2
+    host.touch(0, true, false, 0); // takes it back: version 2
     guest.receive(20, states(host, 3));
     host.receive(20, first); // repeated and late
     expect(states(host)).toMatchObject([{ version: 2 }]);
@@ -50,12 +51,12 @@ describe("SharedObjects", () => {
   test("equal versions: the guest gives up and the host does not", () => {
     const { guest, states } = players();
     const host = new SharedObjects(1, true);
-    guest.touch(0, true, false); // version 1
+    guest.touch(0, true, false, 0); // version 1
     const tie = [{ index: 0, version: 1, pose: pose(7) }];
     guest.receive(0, tie);
     expect(states(guest)).toHaveLength(0);
     host.receive(0, tie);
-    host.touch(0, true, false); // version 2
+    host.touch(0, true, false, 0); // version 2
     host.receive(0, [{ index: 0, version: 2, pose: pose(7) }]);
     expect(states(host)).toHaveLength(1);
   });
@@ -64,7 +65,7 @@ describe("SharedObjects", () => {
     const { host, guest, states } = players();
     const old = states(host, 9);
     guest.receive(0, old);
-    guest.touch(0, true, false);
+    guest.touch(0, true, false, 0);
     guest.receive(10, old);
     expect(states(guest)).toHaveLength(1);
     guest.receive(10, [{ index: 4, version: 1, pose: pose(0) }]);

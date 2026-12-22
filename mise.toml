@@ -1,7 +1,7 @@
 [tools]
 bun = "1.5.0"
 
-# Runs the simulated computers of match, connect and try. It is a system package, so
+# Runs the simulated computers of match, levels, connect and try. It is a system package, so
 # `mise install` leaves it out: `mise bootstrap packages apply` installs it.
 [bootstrap.packages]
 "apt:podman" = "latest"
@@ -22,6 +22,11 @@ run = [
   'flock -o /tmp/fbwg-match-$(id -u).lock bun test/room/connect.ts 50 5 0.25',
   'flock -o /tmp/fbwg-match-$(id -u).lock bun test/room/connect.ts 100 20 3',
 ]
+
+[tasks.levels]
+description = "Play something in every level and compare both games: [forest_01...]"
+depends = "build"
+run = "flock -o /tmp/fbwg-match-$(id -u).lock bun test/match/levels.ts 50 5 0.25"
 
 [tasks.match]
 description = "Play an automatic match: [ping] [jitter] [loss]"

@@ -13,17 +13,22 @@ Object.assign(globalThis, {
 
 function fakeBody() {
   const position = { x: 0, y: 0 };
+  const touched: object[] = [];
   return {
+    touched,
     m_force: { SetZero() {} },
     GetPosition: () => position,
     GetAngle: () => 0,
     GetLinearVelocity: () => ({ x: 0, y: 0 }),
     GetType: () => 2,
-    GetContactList: () => null,
+    GetContactList: () =>
+      touched.reduceRight<object | null>(
+        (next, other) => ({ other, next, contact: { IsTouching: () => true } }),
+        null,
+      ),
     SetTransformXYRadians: (x: number, y: number) => Object.assign(position, { x, y }),
     SetLinearVelocity() {},
     SetAngularVelocity() {},
-    SetGravityScale() {},
     SetAwake() {},
   };
 }
@@ -33,12 +38,14 @@ function fakeCharacter() {
   return { body: { data: fakeBody() }, cursors: { left: key, right: key, up: key }, kill() {} };
 }
 
-function fakeGame(isHost: boolean) {
-  const box = fakeBody();
+const box = fakeBody();
+const BOX = { body: { data: box }, options: { type: "box" } };
+
+function fakeGame(isHost: boolean, objects: object[] = [BOX]) {
   const newLevel = () => ({
     pers1: fakeCharacter(),
     pers2: fakeCharacter(),
-    objects: [{ body: { data: box }, options: { type: "box" } }],
+    objects,
     levelData: { filename: "a" },
     startLevel() {},
     animateFinish() {},
@@ -83,7 +90,7 @@ function fakeGame(isHost: boolean) {
     jest.advanceTimersByTime(1); // announces the level
     sync.onEvent({ type: "ready", round: sync.round });
   };
-  return { sync, game, box, snapshots, events, play, step: () => game.physics.box2d.update() };
+  return { sync, game, snapshots, events, play, step: () => game.physics.box2d.update() };
 }
 
 describe("Sync", () => {
@@ -101,7 +108,7 @@ describe("Sync", () => {
   });
 
   test("lets go of the other player's objects on disconnect", () => {
-    const { sync, box, play, step } = fakeGame(false);
+    const { sync, play, step } = fakeGame(false);
     sync.onConnect();
     play();
     const pose = { x: 5, y: 0, angle: 0, vx: 0, vy: 0 };
@@ -114,6 +121,38 @@ describe("Sync", () => {
     box.SetTransformXYRadians(1, 0);
     step();
     expect(box.GetPosition().x).toBe(1);
+  });
+
+  test("frees the other character when something keeps it from its place", () => {
+    const { sync, game, play, step } = fakeGame(true);
+    sync.onConnect();
+    play();
+    // Velocities do nothing to a fake body, as if it were against a wall.
+    const { body } = game.state.states.level.pers2;
+    const pose = { x: 1, y: 0, angle: 0, vx: 0, vy: 0 };
+    sync.onSnapshot({ round: sync.round, time: performance.now(), keys: 0, pose, objects: [] });
+    for (let i = 0; i < 10; i++) step();
+    expect(body.data.GetPosition().x).toBe(0);
+    for (let i = 0; i < 20; i++) step();
+    expect(body.data.GetPosition().x).toBe(1);
+  });
+
+  test("takes both platforms of a pulley by stepping on one", () => {
+    const [left, right] = [fakeBody(), fakeBody()];
+    const pulley = {
+      platform1: { body: { data: left } },
+      platform2: { body: { data: right } },
+      options: { type: "pulley" },
+    };
+    const { sync, snapshots, play, step } = fakeGame(false, [pulley, BOX]);
+    sync.onConnect();
+    play();
+    step();
+    expect(snapshots.at(-1)?.objects).toEqual([]); // everything starts being the host's
+
+    (sync.local.body.data as unknown as typeof left).touched.push(right);
+    step();
+    expect(snapshots.at(-1)?.objects.map(({ index }) => index)).toEqual([0, 1]);
   });
 
   test("leaves the level alone while the screen fades", () => {

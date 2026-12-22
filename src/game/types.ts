@@ -15,7 +15,6 @@ export interface Body {
   SetTransformXYRadians(x: number, y: number, angle: number): void;
   SetLinearVelocity(velocity: Vec2): void;
   SetAngularVelocity(velocity: number): void;
-  SetGravityScale(scale: number): void;
   SetAwake(awake: boolean): void;
 }
 
@@ -48,6 +47,11 @@ export interface Device {
   body?: { data?: Body };
   options: { type: string };
   state: number;
+  // Some devices keep their bodies elsewhere.
+  joint?: { GetBodyA(): Body };
+  platform?: { body: { data: Body } };
+  platform1?: { body: { data: Body } };
+  platform2?: { body: { data: Body } };
 }
 
 export interface LevelData {

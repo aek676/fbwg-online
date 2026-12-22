@@ -1,5 +1,5 @@
 // Helpers that run inside the page, next to the game.
-import type { Game, Level, Vec2 } from "../../src/game/types.ts";
+import type { Body, Device, Game, Level, Vec2 } from "../../src/game/types.ts";
 
 export interface Frame {
   time: number;
@@ -9,6 +9,32 @@ export interface Frame {
 
 interface HasBody {
   body?: { data?: { GetPosition(): Vec2 } };
+}
+
+/** Everything that must end up equal in both games. */
+export interface World {
+  characters: number[][];
+  objects: { type: string; state: number; bodies: number[][] }[];
+  taken: boolean[];
+  diamonds: number[];
+}
+
+/** What only the tests use of the physics engine. */
+interface Fixture {
+  GetBody(): Body;
+  GetNext(): Fixture | null;
+  GetAABB(child: number): { upperBound: Vec2 };
+  IsSensor(): boolean;
+}
+interface SolidBody extends Body {
+  GetFixtureList(): Fixture | null;
+  GetWorld(): {
+    RayCast(
+      seen: (fixture: Fixture, point: Vec2, normal: Vec2, fraction: number) => number,
+      from: Vec2,
+      to: Vec2,
+    ): void;
+  };
 }
 
 interface Helpers {
@@ -27,6 +53,13 @@ interface Helpers {
     taken: boolean[];
     diamonds: number[];
   };
+  /** Positions of the moving parts of every device of one type. */
+  parts(type: string): Vec2[];
+  /** Puts this player's character above or beside one of them, if there is room. */
+  approach(type: string, index: number, from: "above" | "beside", side: 1 | -1): boolean;
+  /** Whether this player's character is touching one of them. */
+  touches(type: string, index: number): boolean;
+  snapshot(): World;
   record(): void;
   stopRecording(): Frame[];
 }
@@ -45,6 +78,46 @@ export function installHelpers() {
   const sync = () => {
     if (!window.fbwg) throw new Error("No room yet");
     return window.fbwg.sync;
+  };
+  const bodies = ({ body, joint, platform, platform1, platform2 }: Device): Body[] => {
+    if (platform1 && platform2) return [platform1.body.data, platform2.body.data];
+    if (platform) return [platform.body.data];
+    if (body?.data) return [body.data];
+    return joint ? [joint.GetBodyA()] : [];
+  };
+  const solid = (body: Body) => body as SolidBody;
+  const pose = (body: Body) => {
+    const { x, y } = body.GetPosition();
+    return [x, y, body.GetAngle()];
+  };
+  const partsOf = (type: string) =>
+    helpers
+      .level()
+      .objects.filter((o) => o.options.type === type)
+      .flatMap(bodies);
+  /** The distance from a point to the first wall in a direction, up to 3. */
+  const roomFrom = (x: number, y: number, dx: number, dy: number) => {
+    let room = 3;
+    const seen = (fixture: Fixture, _point: Vec2, _normal: Vec2, fraction: number) => {
+      if (fixture.IsSensor() || fixture.GetBody().GetType() !== 0) return -1; // go through
+      room = 3 * fraction;
+      return fraction;
+    };
+    const end = new box2d.b2Vec2(x + 3 * dx, y + 3 * dy);
+    solid(sync().local.body.data).GetWorld().RayCast(seen, new box2d.b2Vec2(x, y), end);
+    return room;
+  };
+  /** Half the width and height of a body. */
+  const size = (body: Body) => {
+    const { x, y } = body.GetPosition();
+    const half = { width: 0, height: 0 };
+    for (let part = solid(body).GetFixtureList(); part; part = part.GetNext()) {
+      if (part.IsSensor()) continue;
+      const { upperBound } = part.GetAABB(0);
+      half.width = Math.max(half.width, upperBound.x - x);
+      half.height = Math.max(half.height, upperBound.y - y);
+    }
+    return half;
   };
   let frames: Frame[] = [];
   let request = 0;
@@ -72,6 +145,44 @@ export function installHelpers() {
         platforms: objects.filter((o) => o.options.type === "platform").map(helpers.where),
         taken: sync().diamonds.map((d) => d.taken),
         diamonds: [pers1.data.diamonds, pers2.data.diamonds],
+      };
+    },
+    parts: (type) => partsOf(type).map((body) => body.GetPosition()),
+    approach: (type, index, from, side) => {
+      const part = partsOf(type)[index];
+      if (!part) return false;
+      const { x, y } = part.GetPosition();
+      const [me, it] = [size(sync().local.body.data), size(part)];
+      if (from === "beside") {
+        const room = roomFrom(x, y + 0.2, side, 0) - me.width;
+        const touching = me.width + it.width;
+        if (room < touching) return false;
+        helpers.jump(x + Math.min(touching + 0.7, room) * side, y + 0.2);
+        return true;
+      }
+      const room = roomFrom(x + 0.5 * side, y, 0, 1) - me.height;
+      const touching = me.height + it.height;
+      if (room < touching - 0.1) return false;
+      helpers.jump(x + 0.5 * side, y + Math.min(touching + 0.2, room));
+      return true;
+    },
+    touches: (type, index) => {
+      const part = partsOf(type)[index];
+      for (let edge = sync().local.body.data.GetContactList(); edge; edge = edge.next)
+        if (edge.other === part && edge.contact.IsTouching()) return true;
+      return false;
+    },
+    snapshot: () => {
+      const { pers1, pers2, objects } = helpers.level();
+      return {
+        characters: [pers1, pers2].map(({ body }) => pose(body.data)),
+        objects: objects.map((o) => ({
+          type: o.options.type,
+          state: o.state,
+          bodies: bodies(o).map(pose),
+        })),
+        taken: sync().diamonds.map((d) => d.taken),
+        diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
       };
     },
     record: () => {
