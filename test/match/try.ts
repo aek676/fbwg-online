@@ -1,11 +1,12 @@
 // Opens two windows, one per simulated computer, already in the same room.
-// Usage: mise run try [ping ms] [jitter ms] [loss %]
+// Usage: mise run try [ping ms] [jitter ms] [loss %] [game]
 import type { Game } from "../../src/game/types.ts";
 import { twoComputers } from "./computers.ts";
 
-const [ping = "50", jitter = "5", loss = "0"] = process.argv.slice(2);
+const [ping = "50", jitter = "5", loss = "0", game = "1"] = process.argv.slice(2);
 const { a, b, close } = await twoComputers({
   headless: false,
+  game: Number(game),
   ping: Number(ping),
   jitter: Number(jitter),
   loss: Number(loss),

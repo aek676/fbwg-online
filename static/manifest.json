@@ -1,11 +1,17 @@
 {
   "manifest_version": 3,
   "name": "FBWG Online",
-  "description": "Online co-op for Fireboy & Watergirl 1, directly between two browsers.",
+  "description": "Online co-op for the Fireboy & Watergirl saga, directly between two browsers.",
   "minimum_chrome_version": "111",
   "content_scripts": [
     {
-      "matches": ["https://html5.gamedistribution.com/rvvASMiM/a55c9cc9c21e4fc683c8c6857f3d0c75/*"],
+      "matches": [
+        "https://html5.gamedistribution.com/rvvASMiM/a55c9cc9c21e4fc683c8c6857f3d0c75/*",
+        "https://html5.gamedistribution.com/rvvASMiM/383ad09b92c7446b9113cccc29630517/*",
+        "https://html5.gamedistribution.com/rvvASMiM/f3a6e1ac0a77412289cbac47658b2b68/*",
+        "https://html5.gamedistribution.com/rvvASMiM/3790681b69584409b7f681a8e400102d/*",
+        "https://html5.gamedistribution.com/rvvASMiM/03f124074b0049f89fdace0cacf8ead5/*"
+      ],
       "js": ["main.js"],
       "all_frames": true,
       "run_at": "document_start",

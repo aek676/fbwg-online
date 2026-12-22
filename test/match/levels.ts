@@ -1,5 +1,5 @@
 // Plays something in every level and compares both games.
-// Usage: bun levels.ts <ping ms> <jitter ms> <loss %> [forest_01...]
+// Usage: bun levels.ts <ping ms> <jitter ms> <loss %> <game> [forest_01...]
 import type { Vec2 } from "../../src/game/types.ts";
 import type { Computer } from "./computers.ts";
 import type { World } from "./page.ts";
@@ -11,14 +11,18 @@ import {
   check,
   enterRoom,
   hold,
+  levelFiles,
   openMenu,
   playing,
   run,
+  startLevel,
   until,
 } from "./session.ts";
 
-/** Better pushed from a side; on everything else, it is better to stand. */
-const PUSHED = ["box", "ball", "lever"];
+/** Better reached from a side; on everything else, it is better to stand. */
+const BESIDE = ["ball", "box", "boxheavy", "boxmirror", "lever", "portal", "slider"];
+/** Nobody can touch these. */
+const FAR = ["beamer", "cover", "window"];
 
 const computers = [a, b];
 const reached = { yes: 0, no: 0 };
@@ -65,43 +69,6 @@ async function compare(name: string) {
   check(name, found.length === 0, `${still ? "" : "(still moving) "}${found.join("; ")}`);
 }
 
-async function startLevel(index: number) {
-  const before = await a.page.evaluate(() => window.fbwg?.sync.round ?? 0);
-  const file = await a.page.evaluate((index) => {
-    const game = helpers.game();
-    const temple = game.progress?.get("temples")[0];
-    const data = temple?.levels[index];
-    if (!data) throw new Error("No such level");
-    game.currentTemple = temple;
-    if (game.state.current === "level" || game.state.current === "endGame") {
-      helpers.level().levelData = data;
-      helpers.level().retry();
-    } else {
-      game.state.add("level", requirejs("States/Level/Level"));
-      game.state.fade("level", true, false, data);
-    }
-    return data.filename;
-  }, index);
-  await Promise.all(
-    computers.map(({ page }) =>
-      page.waitForFunction(
-        ([file, before]) =>
-          window.fbwg?.sync.running &&
-          !helpers.game().physics.box2d.paused &&
-          window.fbwg.sync.round > before &&
-          helpers.level().levelData.filename === file,
-        [file, before] as const,
-        { timeout: 20_000 },
-      ),
-    ),
-  );
-  // Characters often land in the wrong liquid here, and dying would end the level.
-  await both(() => {
-    for (const character of [helpers.level().pers1, helpers.level().pers2])
-      character.kill = () => {};
-  });
-}
-
 async function takeDiamonds() {
   await Promise.all(
     computers.map(async (computer, player) => {
@@ -139,7 +106,7 @@ async function use(name: string, player: number, type: string, index: number, sp
   const beside = [["beside", 1] as const, ["beside", -1] as const];
   const above = [["above", 1] as const, ["above", -1] as const];
   let touched = false;
-  for (const [from, side] of PUSHED.includes(type)
+  for (const [from, side] of BESIDE.includes(type)
     ? [...beside, ...above]
     : [...above, ...beside]) {
     const there = [type, index, from, side] as const;
@@ -167,8 +134,14 @@ async function use(name: string, player: number, type: string, index: number, sp
     console.log(`     ${name}: ${player ? "the guest" : "the host"} cannot reach ${type} ${index}`);
 }
 
-async function testLevel(index: number, name: string) {
-  await startLevel(index);
+async function testLevel(file: string, turn: number) {
+  const name = file.replace("levels/", "").replace(".json", "");
+  await startLevel(file);
+  // Characters often land in the wrong liquid here, and dying would end the level.
+  await both(() => {
+    for (const character of [helpers.level().pers1, helpers.level().pers2])
+      character.kill = () => {};
+  });
   const [shapeA, shapeB] = await both(() => {
     const { children } = helpers.game().layers.underGround;
     return {
@@ -187,10 +160,9 @@ async function testLevel(index: number, name: string) {
   await takeDiamonds();
   await compare(`${name} start`);
 
-  // Players take turns: odd and even levels swap who uses a lonely device.
-  const turn = Number(name.slice(-2)) % 2;
   for (const type of new Set(shapeA.objects)) {
     const count = await a.page.evaluate((t) => helpers.parts(t).length, type);
+    if (count === 0 || FAR.includes(type)) continue;
     const uses: [player: number, index: number][] =
       count > 1
         ? [
@@ -213,15 +185,13 @@ await run(async () => {
   await until("first screen is ready", () =>
     ["menu", "levelMenu"].includes(helpers.game().state.current) ? true : playing(),
   );
-  const names = await a.page.evaluate(() => {
-    const levels = helpers.game().progress?.get("temples")[0]?.levels ?? [];
-    return levels.map((level) => level.filename.replace(/^.*\/|\.json$/g, ""));
-  });
-  for (const name of args.length ? args : names) {
-    const index = names.indexOf(name);
-    if (index < 0) throw new Error(`Unknown level ${name}`);
-    await testLevel(index, name);
-  }
+  const files = await levelFiles();
+  const wanted = args.length
+    ? files.filter((file) => args.some((name) => `/${file}`.endsWith(`/${name}.json`)))
+    : files;
+  check("levels found", wanted.length >= args.length, String(wanted.length));
+  // Players take turns: from one level to the next, they swap who uses a lonely device.
+  for (const file of wanted) await testLevel(file, files.indexOf(file) % 2);
   const { yes, no } = reached;
   check("players reach most devices", yes > no, `(${yes} of ${yes + no})`);
 });

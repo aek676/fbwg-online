@@ -24,17 +24,17 @@ run = [
 ]
 
 [tasks.levels]
-description = "Play something in every level and compare both games: [forest_01...]"
+description = "Play something in every level and compare both games: <game> [forest_01...]"
 depends = "build"
 run = "flock -o /tmp/fbwg-match-$(id -u).lock bun test/match/levels.ts 50 5 0.25"
 
 [tasks.match]
-description = "Play an automatic match: [ping] [jitter] [loss]"
+description = "Play an automatic match: [ping] [jitter] [loss] [game]"
 depends = "build"
 # One match at a time: two would slow each other down and spoil the latency.
 run = "flock -o /tmp/fbwg-match-$(id -u).lock bun test/match/match.ts"
 
 [tasks.try]
-description = "Play against yourself in two windows: [ping] [jitter] [loss]"
+description = "Play against yourself in two windows: [ping] [jitter] [loss] [game]"
 depends = "build"
 run = "bun test/match/try.ts"

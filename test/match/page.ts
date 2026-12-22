@@ -21,12 +21,13 @@ export interface World {
 
 /** What only the tests use of the physics engine. */
 interface Fixture {
-  GetBody(): Body;
+  GetBody(): SolidBody;
   GetNext(): Fixture | null;
   GetAABB(child: number): { upperBound: Vec2 };
   IsSensor(): boolean;
 }
 interface SolidBody extends Body {
+  GetType(): number;
   GetFixtureList(): Fixture | null;
   GetWorld(): {
     RayCast(

@@ -1,15 +1,16 @@
 // What every automatic test needs: two computers in a room, and checks.
-// The arguments start with <ping ms> <jitter ms> <loss %>.
+// The arguments start with <ping ms> <jitter ms> <loss %> <game>.
 import type { Page } from "playwright-core";
 
 import { type Computer, twoComputers } from "./computers.ts";
 import { installHelpers } from "./page.ts";
 
-const [ping, jitter, loss, ...rest] = process.argv.slice(2);
-/** The arguments of each test, after the network. */
+const [ping, jitter, loss, game, ...rest] = process.argv.slice(2);
+/** The arguments of each test, after the network and the game. */
 export const args = rest;
 export const { a, b, close } = await twoComputers({
   headless: true,
+  game: Number(game),
   ping: Number(ping),
   jitter: Number(jitter),
   loss: Number(loss),
@@ -72,6 +73,45 @@ export async function openMenu() {
   });
   await until("menu opens", () =>
     ["menu", "levelMenu", "level"].includes(helpers.game().state.current),
+  );
+}
+
+/** The files of all the levels of the game. */
+export const levelFiles = () =>
+  a.page.evaluate(() => {
+    const temples = helpers.game().progress?.get("temples") ?? [];
+    return temples.flatMap(({ levels }) => levels.map(({ filename }) => filename));
+  });
+
+/** The host opens a level, from wherever it is, and both play it. */
+export async function startLevel(file: string) {
+  const before = await a.page.evaluate((file) => {
+    const game = helpers.game();
+    const temples = game.progress?.get("temples") ?? [];
+    game.currentTemple = temples.find(({ levels }) => levels.some((l) => l.filename === file));
+    const data = game.currentTemple?.levels.find((level) => level.filename === file);
+    if (!data) throw new Error(`There is no level ${file}`);
+    if (["level", "endGame"].includes(game.state.current)) {
+      helpers.level().levelData = data;
+      helpers.level().retry();
+    } else {
+      game.state.add("level", requirejs("States/Level/Level"));
+      game.state.fade("level", true, false, data);
+    }
+    return window.fbwg?.sync.round ?? 0;
+  }, file);
+  await Promise.all(
+    [a, b].map(({ page }) =>
+      page.waitForFunction(
+        ([file, before]) =>
+          window.fbwg?.sync.running &&
+          !helpers.game().physics.box2d.paused &&
+          window.fbwg.sync.round > before &&
+          helpers.level().levelData.filename === file,
+        [file, before] as const,
+        { timeout: 25_000 },
+      ),
+    ),
   );
 }
 

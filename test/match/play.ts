@@ -1,5 +1,5 @@
 // Plays a real match between two simulated computers and compares both games.
-// Usage: bun play.ts <ping ms> <jitter ms> <loss %> [move] [objects] [rules]
+// Usage: bun play.ts <ping ms> <jitter ms> <loss %> <game> [move] [objects] [rules]
 import type { Page } from "playwright-core";
 
 import type { Vec2 } from "../../src/game/types.ts";
@@ -13,9 +13,11 @@ import {
   check,
   enterRoom,
   hold,
+  levelFiles,
   openMenu,
   playing,
   run,
+  startLevel,
   status,
   until,
 } from "./session.ts";
@@ -23,20 +25,6 @@ import {
 const wants = (part: string) => args.length === 0 || args.includes(part);
 const near = (p: Vec2, q: Vec2 | undefined, max: number) =>
   q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < max;
-
-async function startLevel() {
-  await openMenu();
-  await a.page.evaluate(() => {
-    const game = helpers.game();
-    const temple = game.progress?.get("temples")[0];
-    const level = temple?.levels[0];
-    if (!level) throw new Error("No levels");
-    game.currentTemple = temple;
-    game.state.add("level", requirejs("States/Level/Level"));
-    game.state.fade("level", true, false, level);
-  });
-  await until("both start the level", playing, 25_000);
-}
 
 /** Both move at once with the keyboard. */
 async function testMovement() {
@@ -238,7 +226,9 @@ async function testRules() {
 
 await run(async () => {
   await enterRoom();
-  await startLevel();
+  await openMenu();
+  const [first = ""] = await levelFiles();
+  await startLevel(first);
   if (wants("move")) await testMovement();
   if (wants("objects")) await testObjects();
   if (wants("rules")) await testRules();
