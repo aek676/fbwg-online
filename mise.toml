@@ -1,6 +1,12 @@
 [tools]
 bun = "1.5.0"
 
+# Runs the simulated computers of match, connect and try. It is a system package, so
+# `mise install` leaves it out: `mise bootstrap packages apply` installs it.
+[bootstrap.packages]
+"apt:podman" = "latest"
+"dnf:podman" = "latest"
+
 [tasks]
 build = { run = "bun scripts/build.ts", description = "Build the extension into dist/" }
 fix = { run = ["bun lint --fix", "bun fmt"], description = "Repair lint problems and format" }
