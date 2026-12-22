@@ -1,33 +1,14 @@
-import type { Body, Character, Device, Diamond, Game, Key, Level, LevelData } from "./game.ts";
-import { PlaybackClock, type Pose, Track } from "./playback.ts";
-
-/** Index, version and pose of an object. */
-type ObjectState = [index: number, version: number, pose: Pose];
-
-export type Message =
-  | { k: "state"; round: number; time: number; keys: number; pose: Pose; objects: ObjectState[] }
-  | { k: "level"; round: number; file: string }
-  | { k: "pause"; round: number; paused: boolean }
-  | { k: "diamond"; round: number; index: number }
-  | { k: "menu" | "ready" | "death" | "finish"; round: number };
-
-interface SharedObject {
-  body: Body;
-  mine: boolean;
-  version: number; // increases with every change of owner
-  track: Track;
-}
+import { PlaybackClock } from "../net/clock.ts";
+import { SharedObjects } from "../net/objects.ts";
+import type { GameEvent, Pose, Snapshot } from "../net/protocol.ts";
+import { Rounds } from "../net/rounds.ts";
+import { Track } from "../net/track.ts";
+import type { Transport, TransportListener } from "../net/transport.ts";
+import type { Body, Character, Device, Diamond, Game, Key, Level, LevelData } from "./types.ts";
 
 interface SharedDiamond {
   taken: boolean;
   take(character: Character): void;
-}
-
-/** A screen the other player moved to, and we still have to. */
-interface Destination {
-  round: number;
-  file?: string; // the menu if missing
-  started?: boolean;
 }
 
 /** These follow from the other bodies, so both copies work them out alone. */
@@ -38,34 +19,39 @@ const SNAP_DISTANCE = 1.5;
  * Keeps two copies of the game equal. Each player simulates their own
  * character; boxes and levers belong to whoever touched them last.
  */
-export class Sync {
-  round = 0; // increases every time a level starts
-  online = false;
+export class Sync implements TransportListener {
   running = false;
   clock = new PlaybackClock();
   stats = { frames: 0, late: 0, snaps: 0 };
   diamonds: SharedDiamond[] = [];
   local!: Character;
   private remote!: Character;
-  private objects: SharedObject[] = [];
+  private rounds: Rounds;
+  private shared: { bodies: Body[]; owners: SharedObjects } | undefined;
   private track = new Track();
-  private peerReady = -1;
   private paused = false;
-  private destination: Destination | undefined;
-  private pendingStart: (() => void) | undefined;
   private killRemote = () => {};
   private finish = () => {};
 
   constructor(
     private game: Game,
     readonly isHost: boolean,
-    private send: (message: Message) => void,
+    private transport: Transport,
   ) {
+    this.rounds = new Rounds(isHost, (event) => transport.sendEvent(event));
     game.state.onStateChange.add((current) => this.onScreen(current));
     setInterval(() => {
       this.goToDestination();
       this.sharePause();
     }, 100);
+  }
+
+  get online() {
+    return this.rounds.online;
+  }
+
+  get round() {
+    return this.rounds.round;
   }
 
   private get level(): Level {
@@ -74,50 +60,44 @@ export class Sync {
 
   // ---- Connection ----
 
-  connected() {
-    this.online = true;
+  onConnect() {
     this.clock = new PlaybackClock();
-    if (!this.isHost) return;
     const { current, fading } = this.game.state;
-    // Joining halfway is not supported: restart so both begin together.
-    if (!this.running && current === "level") this.announceLevel();
-    else if (this.running && !fading) this.restart(this.level.levelData);
+    const loading = current === "level" && !this.running;
+    const level = loading ? "loading" : fading ? "changing" : this.running ? "running" : "none";
+    if (this.rounds.connect(level)) this.restart(this.level.levelData);
   }
 
-  disconnected() {
-    this.online = false;
-    this.startIfReady();
+  onDisconnect() {
+    this.shared = undefined; // nobody left to own them
+    this.rounds.disconnect();
   }
 
-  receive(message: Message) {
-    const { round } = message;
-    const current = round === this.round && this.running;
-    switch (message.k) {
-      case "state":
-        this.clock.onPacket(message.time, performance.now());
-        if (current) this.applyState(message);
-        break;
-      case "level":
-        this.onRemoteLevel(round, message.file);
-        break;
-      case "menu":
-        if (round >= this.round) this.destination = { round };
-        break;
-      case "ready":
-        this.peerReady = Math.max(this.peerReady, round);
-        this.startIfReady();
-        break;
+  onSnapshot({ round, time, keys, pose, objects }: Snapshot) {
+    this.clock.onPacket(time, performance.now());
+    if (round !== this.round || !this.running) return;
+    this.track.add({ time, keys, ...pose });
+    this.shared?.owners.receive(time, objects);
+  }
+
+  onEvent(event: GameEvent) {
+    if (event.type === "level" || event.type === "menu" || event.type === "ready") {
+      this.rounds.receive(event);
+      return;
+    }
+    if (event.round !== this.round || !this.running) return;
+    switch (event.type) {
       case "pause":
-        if (current) this.applyPause(message.paused);
+        this.applyPause(event.paused);
         break;
       case "diamond":
-        if (current) this.takeDiamond(message.index, this.remote);
+        this.takeDiamond(event.index, this.remote);
         break;
       case "death":
-        if (current) this.killRemote();
+        this.killRemote();
         break;
       case "finish":
-        if (current) this.finish();
+        this.finish();
         break;
     }
   }
@@ -125,57 +105,46 @@ export class Sync {
   // ---- Level changes ----
 
   private onScreen(current: string) {
-    const destination = this.destination;
     this.running = false;
     if (current === "level") {
-      const following = destination?.file !== undefined;
-      this.round = following ? destination.round : this.round + 1;
+      const following = this.rounds.openLevel();
       const level = this.level;
       const start = level.startLevel;
-      level.startLevel = () => this.onLevelLoaded(level, start);
-      if (!following) setTimeout(() => this.announceLevel()); // levelData is not set yet
-      // This may be a level we chose before knowing about the destination.
-      if (!following || destination.started) this.destination = undefined;
+      level.startLevel = () =>
+        this.rounds.loaded(() => {
+          this.attach(level);
+          start();
+        });
+      // levelData is not set yet.
+      if (!following) setTimeout(() => this.rounds.announce(this.level.levelData.filename));
     } else if (current === "levelMenu") {
-      if (!destination) this.send({ k: "menu", round: this.round });
-      if (destination?.file === undefined) this.destination = undefined;
+      this.rounds.openMenu();
     }
-  }
-
-  private announceLevel() {
-    this.send({ k: "level", round: this.round, file: this.level.levelData.filename });
-    if (this.pendingStart) this.send({ k: "ready", round: this.round });
-  }
-
-  private onRemoteLevel(round: number, file: string) {
-    // Both chose a level at once: the host wins.
-    const conflict =
-      round === this.round && !this.isHost && file !== this.level?.levelData?.filename;
-    if (round > this.round || conflict) this.destination = { round, file };
   }
 
   /** Follows the other player as soon as the game allows it. */
   private goToDestination() {
-    const { game, destination } = this;
+    const { game, rounds } = this;
+    const { destination } = rounds;
     const { current, fading } = game.state;
-    if (!destination || fading || current === "boot" || current === "load") return;
-    if (current === "level" && !this.running && !this.pendingStart) return; // loading
+    // While fading, a level cannot be left and another fade is ignored: wait.
+    if (!destination || destination.following || fading) return;
+    if (current === "boot" || current === "load") return;
+    if (current === "level" && !this.running && !rounds.waiting) return; // loading
     const inLevel = current === "level" || current === "endGame";
 
     if (destination.file === undefined) {
       if (inLevel) {
         this.cancelMusic();
         this.level.quit();
-      } else this.destination = undefined;
+      } else rounds.destination = undefined;
       return;
     }
-    if (destination.started) return;
     const temples = game.progress?.get("temples") ?? [];
     for (const temple of temples) {
       const data = temple.levels.find((level) => level.filename === destination.file);
       if (!data) continue;
-      destination.started = true;
-      this.pendingStart = undefined;
+      rounds.follow();
       game.currentTemple ??= temple;
       if (inLevel) this.restart(data);
       else {
@@ -198,23 +167,6 @@ export class Sync {
     this.game.sound.setDecodedCallback([], () => {});
   }
 
-  private onLevelLoaded(level: Level, start: () => void) {
-    this.pendingStart = () => {
-      this.attach(level);
-      start();
-    };
-    if (this.destination) return; // about to leave this level
-    this.send({ k: "ready", round: this.round });
-    this.startIfReady();
-  }
-
-  private startIfReady() {
-    if (this.online && this.peerReady < this.round) return;
-    const start = this.pendingStart;
-    this.pendingStart = undefined;
-    start?.();
-  }
-
   // ---- Pause ----
 
   private get canPause() {
@@ -226,7 +178,7 @@ export class Sync {
   private sharePause() {
     if (!this.canPause || this.game.paused === this.paused) return;
     this.paused = this.game.paused;
-    this.send({ k: "pause", round: this.round, paused: this.paused });
+    this.transport.sendEvent({ type: "pause", round: this.round, paused: this.paused });
   }
 
   private applyPause(paused: boolean) {
@@ -243,17 +195,20 @@ export class Sync {
     this.local = this.isHost ? level.pers1 : level.pers2;
     this.remote = this.isHost ? level.pers2 : level.pers1;
     this.track = new Track();
+    this.shared = undefined;
     if (!this.online) return;
 
     this.setupControls();
     this.remote.body.data.SetGravityScale(0);
-    this.objects = level.objects.flatMap((device) => this.shareDevice(device));
+    const bodies = level.objects.flatMap(sharedBody);
+    this.shared = { bodies, owners: new SharedObjects(bodies.length, this.isHost) };
     this.diamonds = this.game.layers.underGround.children
       .filter((child): child is Diamond => child.grabbed !== undefined)
       .map((diamond, index) => this.shareDiamond(diamond, index));
     this.shareDeath();
     this.shareFinish(level);
 
+    // The game installs a new update in every level, so wrap each one.
     const physics = this.game.physics.box2d;
     const step = physics.update;
     physics.update = () => {
@@ -291,13 +246,6 @@ export class Sync {
     cursors.up = { isDown: (keys & 4) !== 0 };
   }
 
-  private shareDevice(device: Device): SharedObject[] {
-    const body = device.body?.data;
-    if (body?.GetType() !== box2d.b2BodyType.b2_dynamicBody) return [];
-    if (DERIVED_DEVICES.includes(device.options.type)) return [];
-    return [{ body, mine: this.isHost, version: 0, track: new Track() }];
-  }
-
   // Each player decides about their own diamonds and death.
 
   private shareDiamond(diamond: Diamond, index: number): SharedDiamond {
@@ -305,7 +253,7 @@ export class Sync {
     diamond.grabbed = (character) => {
       if (character !== this.local) return;
       this.takeDiamond(index, character);
-      this.send({ k: "diamond", round: this.round, index });
+      this.transport.sendEvent({ type: "diamond", round: this.round, index });
     };
     return { taken: false, take };
   }
@@ -321,7 +269,7 @@ export class Sync {
     const { local, remote } = this;
     const kill = local.kill;
     local.kill = () => {
-      if (!local.dying) this.send({ k: "death", round: this.round });
+      if (!local.dying) this.transport.sendEvent({ type: "death", round: this.round });
       kill();
     };
     this.killRemote = remote.kill;
@@ -339,7 +287,7 @@ export class Sync {
     };
     level.animateFinish = () => {
       if (this.isHost) {
-        this.send({ k: "finish", round: this.round });
+        this.transport.sendEvent({ type: "finish", round: this.round });
         animate();
       } else {
         level.ended = false;
@@ -360,10 +308,11 @@ export class Sync {
       if (goal.late > 0) this.stats.late++;
       this.drive(this.remote.body.data, goal, dt);
     }
-    for (const object of this.objects) {
-      const target = object.mine ? undefined : object.track.at(time);
-      if (target) place(object.body, target);
-    }
+    const { shared } = this;
+    shared?.bodies.forEach((body, index) => {
+      const target = shared.owners.target(index, time);
+      if (target) place(body, target);
+    });
   }
 
   /** Moves a body with velocity, so that it still pushes what is in its way. */
@@ -385,35 +334,25 @@ export class Sync {
     if (!this.online) return;
     const mine = touching(this.local.body.data);
     const theirs = touching(this.remote.body.data);
-    const objects: ObjectState[] = [];
-    this.objects.forEach((object, index) => {
-      const { body } = object;
-      if (!object.mine && mine.has(body) && !theirs.has(body)) {
-        object.mine = true;
-        object.version++;
-      }
-      if (object.mine) objects.push([index, object.version, poseOf(body)]);
+    const { shared } = this;
+    shared?.bodies.forEach((body, index) => {
+      shared.owners.touch(index, mine.has(body), theirs.has(body));
     });
     const { left, right, up } = this.local.cursors;
-    const keys = Number(left.isDown) + Number(right.isDown) * 2 + Number(up.isDown) * 4;
-    const pose = poseOf(this.local.body.data);
-    this.send({ k: "state", round: this.round, time: performance.now(), keys, pose, objects });
+    this.transport.sendSnapshot({
+      round: this.round,
+      time: performance.now(),
+      keys: Number(left.isDown) + Number(right.isDown) * 2 + Number(up.isDown) * 4,
+      pose: poseOf(this.local.body.data),
+      objects: shared?.owners.owned((index) => poseOf(shared.bodies[index] as Body)) ?? [],
+    });
   }
+}
 
-  private applyState({ time, keys, pose, objects }: Extract<Message, { k: "state" }>) {
-    this.track.add({ time, keys, ...pose });
-    for (const [index, version, pose] of objects) {
-      const object = this.objects[index];
-      if (!object || version < object.version) continue;
-      if (object.mine) {
-        if (version === object.version && this.isHost) continue; // the host wins ties
-        object.mine = false;
-        object.track = new Track();
-      }
-      object.version = version;
-      object.track.add({ time, keys: 0, ...pose });
-    }
-  }
+function sharedBody(device: Device): Body[] {
+  const body = device.body?.data;
+  if (body?.GetType() !== box2d.b2BodyType.b2_dynamicBody) return [];
+  return DERIVED_DEVICES.includes(device.options.type) ? [] : [body];
 }
 
 function place(body: Body, goal: Pose) {

@@ -1,7 +1,7 @@
 import "./amd-guard.ts"; // must run before the game loads
+import { Sync } from "./game/sync.ts";
 import { type Panel, showPanel } from "./panel.ts";
 import { newCode, Room } from "./room.ts";
-import { Sync } from "./sync.ts";
 
 declare global {
   interface Window {
@@ -14,13 +14,18 @@ function play(panel: Panel, isHost: boolean, code: string) {
   if (!game?.progress) return panel.status("Espera a que cargue el juego");
   panel.hideSetup();
   panel.status("Conectando…");
-  const sync: Sync = new Sync(game, isHost, (message) => room.send(message));
-  const room = new Room(code, isHost, {
-    status: panel.status,
-    connected: () => sync.connected(),
-    disconnected: () => sync.disconnected(),
-    receive: (message) => sync.receive(message),
-  });
+  const room = new Room(
+    code,
+    isHost,
+    {
+      onConnect: () => sync.onConnect(),
+      onDisconnect: () => sync.onDisconnect(),
+      onSnapshot: (snapshot) => sync.onSnapshot(snapshot),
+      onEvent: (event) => sync.onEvent(event),
+    },
+    panel.status,
+  );
+  const sync: Sync = new Sync(game, isHost, room);
   window.fbwg = { sync, room };
 }
 

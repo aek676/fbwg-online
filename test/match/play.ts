@@ -2,7 +2,7 @@
 // Usage: net.sh <delay> <jitter> <loss> bun play.ts [move] [objects] [rules]
 import type { Page } from "playwright-core";
 
-import type { Vec2 } from "../../src/game.ts";
+import type { Vec2 } from "../../src/game/types.ts";
 import { type Computer, twoComputers } from "./computers.ts";
 import { type Frame, installHelpers } from "./page.ts";
 
