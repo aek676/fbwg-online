@@ -1,0 +1,30 @@
+// Opens two windows, one per simulated computer, already in the same room.
+import type { Game } from "../../src/game.ts";
+import { twoComputers } from "./computers.ts";
+
+const { a, b, close } = await twoComputers({
+  headless: false,
+  beforeLoad: () => {
+    const wait = setInterval(() => {
+      const game = window.Phaser?.GAMES[0] as
+        (Game & { load: { hasLoaded: boolean }; config: { devSkipAds: boolean } }) | undefined;
+      if (!game?.load.hasLoaded || game.state.current !== "load") return;
+      clearInterval(wait);
+      game.config.devSkipAds = true;
+      h5branding.SplashLoader.getInstance().onPlayButtonClick();
+    }, 200);
+  },
+});
+const status = () => a.page.locator("#fbwg-online #status").textContent();
+await a.page.click("#fbwg-online #create");
+let code: string | undefined;
+while (!code) {
+  await Bun.sleep(100);
+  code = (await status())?.match(/Sala (\w+)/)?.[1];
+}
+await b.page.fill("#fbwg-online #code", code);
+await b.page.click("#fbwg-online #join");
+console.log("Ventana 1: Fireboy. Ventana 2: Watergirl. Cierra una para terminar.");
+await Promise.race([a, b].map(({ page }) => page.waitForEvent("close", { timeout: 0 })));
+await close().catch(() => {});
+process.exit(0);
