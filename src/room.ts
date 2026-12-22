@@ -1,19 +1,13 @@
 import Peer, { type DataConnection, type PeerJSOption } from "peerjs";
 
-import type { Message } from "./sync.ts";
+import type { GameEvent, Snapshot } from "./net/protocol.ts";
+import type { Transport, TransportListener } from "./net/transport.ts";
 
 const PREFIX = "fbwg-online-";
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 const SILENCE_MS = 6000; // no packets for this long means disconnected
 
-type Packet = Message | { k: "ping"; time: number } | { k: "pong"; time: number };
-
-interface Listener {
-  status(text: string): void;
-  connected(): void;
-  disconnected(): void;
-  receive(message: Message): void;
-}
+type Packet = { snapshot: Snapshot } | { event: GameEvent } | { ping: number } | { pong: number };
 
 export const newCode = () =>
   Array.from(
@@ -22,16 +16,17 @@ export const newCode = () =>
   ).join("");
 
 /** A room for two players, connected directly to each other. */
-export class Room {
+export class Room implements Transport {
   private peer: Peer;
   private connection: DataConnection | undefined;
   private lastPacket = 0;
-  private ping: number | undefined;
+  ping: number | undefined;
 
   constructor(
     readonly code: string,
     private isHost: boolean,
-    private listener: Listener,
+    private listener: TransportListener,
+    private status: (text: string) => void,
   ) {
     const server: PeerJSOption = JSON.parse(localStorage.getItem("fbwg-server") ?? "{}"); // for tests
     this.peer = isHost ? new Peer(PREFIX + code, server) : new Peer(server);
@@ -45,15 +40,19 @@ export class Room {
     });
     this.peer.on("error", ({ type }) => {
       if (type === "peer-unavailable") {
-        listener.status(`No existe la sala ${code}. Reintentando…`);
+        this.status(`No existe la sala ${code}. Reintentando…`);
         setTimeout(() => this.join(), 3000);
-      } else if (!this.connection?.open) listener.status(`Error de conexión: ${type}`);
+      } else if (!this.connection?.open) this.status(`Error de conexión: ${type}`);
     });
     setInterval(() => this.heartbeat(), 1000);
   }
 
-  send(packet: Packet) {
-    if (this.connection?.open) this.connection.send(packet);
+  sendSnapshot(snapshot: Snapshot) {
+    this.send({ snapshot });
+  }
+
+  sendEvent(event: GameEvent) {
+    this.send({ event });
   }
 
   /** Drops the connection; the guest then joins again. */
@@ -61,8 +60,12 @@ export class Room {
     this.connection?.close();
   }
 
+  private send(packet: Packet) {
+    if (this.connection?.open) this.connection.send(packet);
+  }
+
   private wait() {
-    this.listener.status(`Sala ${this.code} · esperando a tu amigo`);
+    this.status(`Sala ${this.code} · esperando a tu amigo`);
   }
 
   private join() {
@@ -74,15 +77,16 @@ export class Room {
     this.connection = connection;
     connection.on("open", () => {
       this.lastPacket = performance.now();
-      this.listener.status(`Sala ${this.code} · conectado`);
-      this.listener.connected();
+      this.status(`Sala ${this.code} · conectado`);
+      this.listener.onConnect();
     });
     connection.on("data", (data) => {
       this.lastPacket = performance.now();
       const packet = data as Packet;
-      if (packet.k === "ping") this.send({ k: "pong", time: packet.time });
-      else if (packet.k === "pong") this.ping = Math.round(performance.now() - packet.time);
-      else this.listener.receive(packet);
+      if ("snapshot" in packet) this.listener.onSnapshot(packet.snapshot);
+      else if ("event" in packet) this.listener.onEvent(packet.event);
+      else if ("ping" in packet) this.send({ pong: packet.ping });
+      else this.ping = Math.round(performance.now() - packet.pong);
     });
     connection.on("close", () => {
       if (connection === this.connection) this.lost();
@@ -91,16 +95,16 @@ export class Room {
 
   private lost() {
     this.connection = undefined;
-    this.listener.disconnected();
+    this.listener.onDisconnect();
     if (this.isHost) return this.wait();
-    this.listener.status("Conexión perdida. Reconectando…");
+    this.status("Conexión perdida. Reconectando…");
     setTimeout(() => this.join(), 1000);
   }
 
   private heartbeat() {
     if (!this.connection?.open) return;
     if (performance.now() - this.lastPacket > SILENCE_MS) return this.disconnect();
-    this.send({ k: "ping", time: performance.now() });
-    if (this.ping !== undefined) this.listener.status(`Sala ${this.code} · ${this.ping} ms`);
+    this.send({ ping: performance.now() });
+    if (this.ping !== undefined) this.status(`Sala ${this.code} · ${this.ping} ms`);
   }
 }

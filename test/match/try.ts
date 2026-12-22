@@ -1,5 +1,5 @@
 // Opens two windows, one per simulated computer, already in the same room.
-import type { Game } from "../../src/game.ts";
+import type { Game } from "../../src/game/types.ts";
 import { twoComputers } from "./computers.ts";
 
 const { a, b, close } = await twoComputers({

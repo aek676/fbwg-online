@@ -1,5 +1,5 @@
 // Helpers that run inside the page, next to the game.
-import type { Game, Level, Vec2 } from "../../src/game.ts";
+import type { Game, Level, Vec2 } from "../../src/game/types.ts";
 
 export interface Frame {
   time: number;
