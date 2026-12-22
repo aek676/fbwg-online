@@ -83,8 +83,10 @@ export interface Game {
   layers: { underGround: { children: Partial<Diamond>[] } };
   physics: { box2d: { paused: boolean; update(): void } };
   input: { keyboard: { addKey(code: number): Key } };
+  sound: { setDecodedCallback(files: string[], callback: () => void): void };
   state: {
     current: string;
+    fading?: boolean; // changing screen; the next one is not usable yet
     states: { level: Level };
     onStateChange: { add(listener: (current: string) => void): void };
     add(name: string, state: unknown): void;

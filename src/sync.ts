@@ -1,4 +1,4 @@
-import type { Body, Character, Device, Diamond, Game, Key, Level } from "./game.ts";
+import type { Body, Character, Device, Diamond, Game, Key, Level, LevelData } from "./game.ts";
 import { PlaybackClock, type Pose, Track } from "./playback.ts";
 
 /** Index, version and pose of an object. */
@@ -78,9 +78,10 @@ export class Sync {
     this.online = true;
     this.clock = new PlaybackClock();
     if (!this.isHost) return;
+    const { current, fading } = this.game.state;
     // Joining halfway is not supported: restart so both begin together.
-    if (this.running) this.level.retry();
-    else if (this.game.state.current === "level") this.announceLevel();
+    if (!this.running && current === "level") this.announceLevel();
+    else if (this.running && !fading) this.restart(this.level.levelData);
   }
 
   disconnected() {
@@ -133,10 +134,11 @@ export class Sync {
       const start = level.startLevel;
       level.startLevel = () => this.onLevelLoaded(level, start);
       if (!following) setTimeout(() => this.announceLevel()); // levelData is not set yet
-      this.destination = undefined;
+      // This may be a level we chose before knowing about the destination.
+      if (!following || destination.started) this.destination = undefined;
     } else if (current === "levelMenu") {
       if (!destination) this.send({ k: "menu", round: this.round });
-      this.destination = undefined;
+      if (destination?.file === undefined) this.destination = undefined;
     }
   }
 
@@ -155,14 +157,16 @@ export class Sync {
   /** Follows the other player as soon as the game allows it. */
   private goToDestination() {
     const { game, destination } = this;
-    const { current } = game.state;
-    if (!destination || current === "boot" || current === "load") return;
+    const { current, fading } = game.state;
+    if (!destination || fading || current === "boot" || current === "load") return;
     if (current === "level" && !this.running && !this.pendingStart) return; // loading
     const inLevel = current === "level" || current === "endGame";
 
     if (destination.file === undefined) {
-      if (inLevel) this.level.quit();
-      else this.destination = undefined;
+      if (inLevel) {
+        this.cancelMusic();
+        this.level.quit();
+      } else this.destination = undefined;
       return;
     }
     if (destination.started) return;
@@ -173,10 +177,8 @@ export class Sync {
       destination.started = true;
       this.pendingStart = undefined;
       game.currentTemple ??= temple;
-      if (inLevel) {
-        this.level.levelData = data;
-        this.level.retry();
-      } else {
+      if (inLevel) this.restart(data);
+      else {
         game.menuMusic?.stop();
         game.state.add("level", requirejs("States/Level/Level"));
         game.state.fade("level", true, false, data);
@@ -185,11 +187,23 @@ export class Sync {
     }
   }
 
+  private restart(data: LevelData) {
+    this.cancelMusic();
+    this.level.levelData = data;
+    this.level.retry();
+  }
+
+  /** The game hangs if the music of a level finishes loading after leaving it. */
+  private cancelMusic() {
+    this.game.sound.setDecodedCallback([], () => {});
+  }
+
   private onLevelLoaded(level: Level, start: () => void) {
     this.pendingStart = () => {
       this.attach(level);
       start();
     };
+    if (this.destination) return; // about to leave this level
     this.send({ k: "ready", round: this.round });
     this.startIfReady();
   }
@@ -204,7 +218,8 @@ export class Sync {
   // ---- Pause ----
 
   private get canPause() {
-    return this.running && !this.level.ended;
+    // While fading, the level on screen is already replaced by one not yet started.
+    return this.running && !this.game.state.fading && !this.level.ended;
   }
 
   /** Polled because Phaser's onResume signal does not always arrive. */

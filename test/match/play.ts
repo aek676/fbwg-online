@@ -222,6 +222,23 @@ async function testRules() {
   const [roundA, roundB] = await both(() => window.fbwg?.sync.round);
   check("same round", roundA === roundB, `(${roundA}, ${roundB})`);
 
+  // The guest chooses another level while the host is already restarting.
+  await a.page.evaluate(() => helpers.level().retry());
+  await Bun.sleep(300);
+  await b.page.evaluate(() => {
+    const other = helpers.game().progress?.get("temples")[0]?.levels[1];
+    if (!other) throw new Error("No second level");
+    helpers.level().levelData = other;
+    helpers.level().retry();
+  });
+  await until("both start again", () => {
+    const sync = window.fbwg?.sync;
+    return sync?.running && sync.round > 2;
+  });
+  await Bun.sleep(1500);
+  const [levelA, levelB] = await both(() => helpers.level().levelData.filename);
+  check("the host's level wins", levelA === levelB, `(${levelA}, ${levelB})`);
+
   await b.page.evaluate(() => window.fbwg?.room.disconnect());
   await Bun.sleep(500);
   const back = () => window.fbwg?.sync.online && window.fbwg.sync.running;

@@ -77,7 +77,11 @@ async function open(tmp: string, side: string, gateway: string, options: Options
   const page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(8000);
   const computer: Computer = { page, errors: [] };
-  page.on("pageerror", (error) => computer.errors.push(error.message));
+  page.on("pageerror", (error) => {
+    // The game animates its diamonds up to 2 s after creating them, even if the level is gone.
+    if (error.message.endsWith("reading 'add')")) return;
+    computer.errors.push(error.stack ?? error.message);
+  });
   const server = {
     host: gateway,
     port: 9000,
