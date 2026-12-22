@@ -1,0 +1,30 @@
+name: PR title
+
+# Pull requests are squashed and the title becomes the commit on main.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check that the title follows Conventional Commits
+        env:
+          # Untrusted input: only ever read it as a variable.
+          TITLE: ${{ github.event.pull_request.title }}
+          LC_ALL: C.UTF-8
+        run: |
+          pattern='^(feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(\([^()]+\))?!?: [[:lower:][:digit:]](.*[^.[:space:]])?$'
+          if [[ $TITLE =~ $pattern && $TITLE != *[[:cntrl:]]* ]] && ((${#TITLE} <= 72)); then
+            exit 0
+          fi
+          echo "::error::Expected \"type(scope)!: description\": lower-case start, no final period, at most 72 characters. Types: feat fix perf refactor test docs build ci chore revert."
+          exit 1
