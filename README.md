@@ -12,9 +12,10 @@ repository contains no game files: the tests download them into `.cache/`.
 
 ## Play
 
-1. Run `bun install` and `mise run build` (see [Development](#development)).
-2. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**
-   and select `dist/`. Both players need the extension.
+1. Download the `.zip` of the [latest version](https://github.com/aek676/fbwg-online/releases/latest)
+   and unzip it.
+2. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the
+   unzipped folder. Both players need the same version.
 3. Open the game and press Play. One player creates a room and the other joins
    with the code.
 
@@ -30,10 +31,17 @@ bun install                # installs the dependencies
 mise tasks                 # lists the tasks
 ```
 
-- `mise run build` builds the extension into `dist/`.
-- `mise run check` checks types, lint and format, all with Bun. `mise run fix` repairs what it can.
+- `mise run build` builds the extension into `dist/`, ready for **Load unpacked**.
+- `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
 - `mise run match [ping] [jitter] [loss]` plays an automatic match between two simulated computers.
 - `mise run try [ping] [jitter] [loss]` lets you play against yourself in two windows.
 
-The last two need Linux, Chromium and some network tools, listed in `mise.match.toml`. On Fedora,
-`mise run toolbox` installs them in a toolbox, and both tasks use it by themselves.
+Only the last two need anything else: Linux, Chromium and some network tools. They are system
+packages, so `mise install` leaves them out and `mise.match.toml` lists them. To install them:
+
+- On Fedora Atomic, which comes with `toolbox`: `mise run toolbox` puts them in a container, without
+  touching the system. Both tasks then use it by themselves.
+- On other Fedora systems: `mise -E match bootstrap packages apply`.
+
+Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
+the rest raise the patch number.
