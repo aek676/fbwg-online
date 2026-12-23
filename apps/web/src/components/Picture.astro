@@ -1,0 +1,79 @@
+---
+// A real picture of a screen, with a ring around the places to look at.
+import type { ImageMetadata } from "astro";
+
+export interface Mark {
+  /** Left, top, width and height, in % of the picture. */
+  box: [number, number, number, number];
+  /** The number of the step that it belongs to. */
+  step?: number;
+}
+
+interface Props {
+  image: ImageMetadata;
+  alt: string;
+  marks: Mark[];
+}
+
+const { image, alt, marks } = Astro.props;
+---
+
+<div class="picture">
+  <img src={image.src} width={image.width} height={image.height} alt={alt} loading="lazy" />
+  {
+    marks.map(({ box: [left, top, width, height], step }) => (
+      <i style={`left:${left}%;top:${top}%;width:${width}%;height:${height}%`} aria-hidden="true">
+        {step && <b class={left < 50 ? "right" : undefined}>{step}</b>}
+      </i>
+    ))
+  }
+</div>
+
+<style>
+  .picture {
+    position: relative;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  i {
+    position: absolute;
+    border-radius: 8px;
+    outline: 4px solid #ff2d1a;
+    box-shadow: 0 0 0 6px #fff;
+    animation: ring 0.9s ease-in-out infinite alternate;
+  }
+
+  @keyframes ring {
+    from {
+      outline-offset: 1px;
+    }
+    to {
+      outline-offset: 5px;
+    }
+  }
+
+  b {
+    position: absolute;
+    left: -1.1rem;
+    bottom: -1.3rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #d11a0a;
+    color: #fff;
+    font: 800 1rem/1.55 var(--heading);
+    text-align: center;
+  }
+
+  /* Next to the left edge, the number would be cut. */
+  .right {
+    left: auto;
+    right: -1.1rem;
+  }
+</style>

@@ -1,0 +1,241 @@
+---
+import codeImage from "../assets/code.webp";
+import connectedImage from "../assets/connected.webp";
+import createImage from "../assets/create.webp";
+import joinImage from "../assets/join.webp";
+import startImage from "../assets/start.webp";
+import { address, games } from "../data/games.ts";
+import Gem from "./Gem.astro";
+import Install from "./Install.astro";
+import Picture from "./Picture.astro";
+import Window from "./Window.astro";
+
+const [first] = games;
+const game = first!.name;
+---
+
+<section class="wrap" aria-labelledby="play">
+  <h2 id="play">How to play</h2>
+  <ol class="steps">
+    <li>
+      <Gem color="#ff7a1a" label={1} />
+      <h3>Install it</h3>
+      <p>
+        <strong>Both players have to do this</strong>, each on their own computer. It does not work on
+        phones. Choose your browser:
+      </p>
+      <Install />
+    </li>
+    <li>
+      <Gem color="#a445ff" label={2} />
+      <h3>Open the same game</h3>
+      <div class="beside">
+        <div>
+          <p>Both have to open the same one. For example, the first:</p>
+          <p><a class="button" href={address(first!)} target="_blank">Open {game}</a></p>
+          <p>Or choose another of <a href="#games">the seven games</a>.</p>
+          <p>
+            The first time, the page asks about your privacy. To say no, press <b>Show Purposes</b> and
+            then <b>Reject All</b>.
+          </p>
+          <p>
+            Press <b>Play Now</b>. If there is an advert, wait until it ends, without clicking on it.
+            Then a black box that says <b>Play online</b> appears in the top left corner. If you do
+            not see it, press the round arrow at the top left of the browser, which loads the page
+            again.
+          </p>
+        </div>
+        <Window title={game}>
+          <Picture
+            image={startImage}
+            alt="The page of the game, with the button Play Now"
+            marks={[{ box: [35.8, 80.8, 28.2, 14.7] }]}
+          />
+        </Window>
+      </div>
+    </li>
+    <li>
+      <Gem color="#35c91c" label={3} />
+      <h3>Connect</h3>
+      <p>Decide who is <strong class="fire">Fireboy</strong> and who is <strong class="water">Watergirl</strong>.</p>
+      <ol class="scenes">
+        <li>
+          <Window title={game} owner="Fireboy">
+            <Picture
+              image={createImage}
+              alt="The game with the box of the extension and its button Create room"
+              marks={[{ box: [3, 10.9, 16.4, 7.2] }]}
+            />
+          </Window>
+          <p>
+            <b>Only Fireboy presses Create room.</b>
+          </p>
+        </li>
+        <li>
+          <Window title={game} owner="Fireboy">
+            <Picture
+              image={codeImage}
+              alt="The box says: Room VQQLF, waiting for your friend"
+              marks={[{ box: [1.4, 2.2, 44.8, 9] }]}
+            />
+          </Window>
+          <p>
+            <b>Fireboy gets a code of 5 letters</b>, VQQLF in the picture, and tells it to Watergirl, by phone or in a message.
+          </p>
+        </li>
+        <li>
+          <Window title={game} owner="Watergirl">
+            <Picture
+              image={joinImage}
+              alt="The box with the code VQQLF written next to the button Join"
+              marks={[{ box: [20.1, 10.4, 22.5, 8] }]}
+            />
+          </Window>
+          <p>
+            <b>Watergirl writes that code and presses Join.</b>
+          </p>
+        </li>
+        <li>
+          <Window title={game} owner="Both">
+            <Picture
+              image={connectedImage}
+              alt="A level of the game. The box says: Room VQQLF, 49 ms"
+              marks={[{ box: [1.4, 2.2, 26.4, 9.2] }]}
+            />
+          </Window>
+          <p>
+            <b>Both see a number with “ms”: you are connected.</b> Fireboy presses <b>Play</b> in the game and chooses a level, which opens for both. To move, each one can use the arrows or <span class="keys"><kbd>A</kbd> <kbd>W</kbd> <kbd>D</kbd></span>.
+          </p>
+        </li>
+      </ol>
+      <p>
+        <strong>Do you want to try it before calling your friend?</strong> Open the game, press
+        <kbd>Ctrl</kbd> and <kbd>N</kbd> to get another window, and there open this website and the game
+        again. Create a room in one window and join from the other: both must show the number.
+      </p>
+    </li>
+  </ol>
+</section>
+
+<style>
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .steps > li {
+    position: relative;
+    max-width: none;
+    padding: 0 0 3.5rem 6.5rem;
+  }
+
+  .steps > li:last-child {
+    padding-bottom: 0;
+  }
+
+  .steps > li > :global(.gem) {
+    position: absolute;
+    left: 0;
+    top: -0.9rem;
+    z-index: 1;
+    width: 4.5rem;
+  }
+
+  /* The path of the map of levels, which turns to gold as you go down. */
+  .steps > li:not(:last-child)::before,
+  .steps > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(2.25rem - 7px);
+    top: 2rem;
+    bottom: 0;
+    width: 14px;
+    border: solid var(--ink);
+    border-width: 0 4px;
+    background: #55491a;
+  }
+
+  .steps > li:not(:last-child)::after {
+    background: linear-gradient(90deg, #ffe27a, var(--gold) 40%, #c48a00);
+  }
+
+  @supports (animation-timeline: view()) {
+    .steps > li:not(:last-child)::after {
+      transform-origin: top;
+      animation: light linear both;
+      animation-timeline: view();
+      animation-range: entry 100% exit 20%;
+    }
+  }
+
+  @keyframes light {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  .beside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem 2rem;
+    align-items: start;
+  }
+
+  .beside p:first-child {
+    margin-top: 0.5rem;
+  }
+
+  .scenes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1.75rem 2rem;
+    margin-block: 1.25rem 1.5rem;
+    counter-reset: scene;
+  }
+
+  .scenes li {
+    counter-increment: scene;
+    min-width: 0;
+  }
+
+  .scenes p {
+    position: relative;
+    margin: 0.9rem 0 0;
+    padding-left: 2.1rem;
+  }
+
+  .scenes p::before {
+    content: counter(scene);
+    position: absolute;
+    left: 0;
+    color: var(--gold);
+    font: 900 1.9rem/1 "Alegreya Variable", serif;
+  }
+
+  .keys {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 40rem) {
+    .steps > li {
+      padding-left: 0;
+    }
+
+    .steps > li > :global(.gem) {
+      position: static;
+      float: left;
+      width: 3.25rem;
+      margin: -0.6rem 0.75rem 0.5rem 0;
+    }
+
+    .steps > li > h3 + * {
+      clear: left;
+    }
+
+    .steps > li:not(:last-child)::before,
+    .steps > li:not(:last-child)::after {
+      content: none;
+    }
+  }
+</style>

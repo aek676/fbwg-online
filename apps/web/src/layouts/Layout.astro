@@ -1,0 +1,203 @@
+---
+import "@fontsource-variable/alegreya";
+import "@fontsource-variable/cinzel";
+
+import { repo, report } from "../data/links.ts";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** False for pages that have no address of their own, such as the 404. */
+  indexed?: boolean;
+}
+
+const { title, description, indexed = true } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const url = new URL(Astro.url.pathname, Astro.site);
+const image = new URL(`${base}og.png`, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {indexed ? <link rel="canonical" href={url} /> : <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#2b2a12" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {indexed && <meta property="og:url" content={url} />}
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header>
+      <div class="wrap">
+        <a class="name inked" href={base}>FBWG Online</a>
+        <a class="source" href={repo}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"></path>
+          </svg>
+          <span>Source code</span>
+        </a>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer>
+      <div class="wrap">
+        <p>
+          Unofficial fan project, not affiliated with the authors of the games. The pictures of the
+          games belong to them.
+        </p>
+        <nav aria-label="More">
+          <a href={`${base}privacy/`}>Privacy</a>
+          <a href={repo}>Source code</a>
+          <a href={report}>Report a problem</a>
+          <a href={`${repo}/blob/main/LICENSE`}>MIT licence</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  /* The ceiling of the level, with its sign hanging as the clock of the game does. */
+  header {
+    background: var(--bricks) var(--stone);
+    border-bottom: 4px solid var(--ink);
+  }
+
+  header .wrap {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    min-height: 3.25rem;
+  }
+
+  .name {
+    font: 800 1.5rem var(--heading);
+    color: var(--gold);
+    text-decoration: none;
+  }
+
+  .source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fff;
+    font: 700 1rem var(--heading);
+    text-decoration: none;
+  }
+
+  .source:hover {
+    text-decoration: underline;
+  }
+
+  .source svg {
+    width: 1.6rem;
+    fill: currentColor;
+  }
+
+  /* Only the icon, without hiding the name from screen readers. */
+  @media (max-width: 27rem) {
+    .source span {
+      position: absolute;
+      width: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (min-width: 44rem) {
+    header .wrap {
+      justify-content: flex-end;
+    }
+
+    .name {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      translate: -50% 0;
+      z-index: 1;
+      padding: 0.6rem 3.5rem 0.8rem;
+      font-size: 1.75rem;
+    }
+
+    .name::before,
+    .name::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: var(--ink);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 2.4rem) 100%, 2.4rem 100%);
+    }
+
+    .name::after {
+      inset: 0 9px 5px;
+      background: #17160a;
+    }
+  }
+
+  /* The green goo at the bottom of the temple. */
+  footer {
+    position: relative;
+    margin-top: 3rem;
+    padding-block: 3.25rem 2rem;
+    background: var(--bricks) var(--stone);
+    border-top: 4px solid var(--ink);
+    text-align: center;
+    color: #fff;
+  }
+
+  footer::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0 auto;
+    margin-inline: auto;
+    width: min(88%, 56rem);
+    height: 30px;
+    background: var(--goo)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12'%3E%3Cpath d='M0 0h40v7q-10-8-20 0T0 7z' fill='%2317160a'/%3E%3Cpath d='M0 7q10 8 20 0t20 0' fill='none' stroke='%23b9ff9a' stroke-width='3'/%3E%3C/svg%3E")
+      repeat-x;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 24px 100%);
+    animation: goo 1.6s linear infinite;
+  }
+
+  @keyframes goo {
+    to {
+      background-position-x: 40px;
+    }
+  }
+
+  footer a {
+    color: #fff;
+  }
+
+  footer p {
+    margin: 0 auto 0.75rem;
+  }
+
+  footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem 1.75rem;
+  }
+</style>

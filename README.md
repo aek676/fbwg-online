@@ -18,7 +18,8 @@ The two browsers find each other with [Trystero](https://github.com/dmotz/tryste
 relays that only see encrypted messages.
 
 Unofficial fan project, not affiliated with the authors of the games. This
-repository contains no game files: the tests download them into `apps/extension/.cache/`.
+repository contains no game files: the tests download them into `apps/extension/.cache/`. Only the
+website shows a few pictures and a short video of the extension inside a game.
 
 ## Play
 
@@ -51,9 +52,12 @@ bun install                # installs the dependencies
 mise tasks                 # lists the tasks
 ```
 
-The repository has a folder for each application: `apps/extension` is the browser extension.
+The repository has a folder for each application: `apps/extension` is the browser extension and
+`apps/web` is its website, made with [Astro](https://astro.build).
 
 - `mise run build` builds the extension into `apps/extension/dist/`, ready for **Load unpacked**.
+- `mise run web` starts the website for development, and `mise run web:build` builds it into
+  `apps/web/dist/`.
 - `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
 - `mise run match [ping] [jitter] [loss] [game]` plays an automatic match between two simulated
   computers. Games go by their number in the saga.

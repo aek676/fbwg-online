@@ -1,0 +1,307 @@
+---
+import chromeImage from "../assets/chrome.webp";
+import firefoxImage from "../assets/firefox.webp";
+import { download } from "../data/links.ts";
+import Downloads from "./Downloads.astro";
+import Picture, { type Mark } from "./Picture.astro";
+import Window from "./Window.astro";
+
+const browsers = [
+  {
+    id: "chrome",
+    name: "Chrome, Edge, Brave",
+    address: "chrome://extensions",
+    steps: [
+      "Turn on <b>Developer mode</b>, the switch at the top right: it has to be blue. The name sounds technical, but it only lets you add extensions from outside the store, like this one. Leave it on.",
+      "Press <b>Load unpacked</b>. In the window that opens, go to <b>Downloads</b>, click once on the yellow folder <b>fbwg-online</b> and press <b>Select Folder</b>.",
+    ],
+    result:
+      "Do not delete the folder, because the browser needs it. To take the extension out, press its button <b>Remove</b>.",
+    image: chromeImage,
+    alt: "The page of extensions of Chrome, with Developer mode at the top right, Load unpacked at the top left and FBWG Online in the list",
+    marks: [
+      { box: [69.4, 3, 29, 10.9], step: 5 },
+      { box: [4.8, 20, 24.5, 10.9], step: 6 },
+    ] satisfies Mark[],
+  },
+  {
+    id: "firefox",
+    name: "Firefox",
+    address: "about:debugging#/runtime/this-firefox",
+    steps: [
+      "Press <b>Load Temporary Add-on…</b>",
+      "In the window that opens, go to <b>Downloads</b>, open the folder <b>fbwg-online</b>, click on the file <b>manifest.json</b> and press <b>Open</b>.",
+    ],
+    result:
+      "Firefox forgets it when you close it, because Mozilla has not signed it yet: next time, repeat from step 3.",
+    image: firefoxImage,
+    alt: "The page This Firefox, with the button Load Temporary Add-on on the right",
+    marks: [{ box: [44.7, 65.3, 48.7, 14.2], step: 5 }] satisfies Mark[],
+  },
+];
+---
+
+<div id="install">
+  <div class="tabs" role="tablist" aria-label="Your browser" hidden>
+    {
+      browsers.map(({ id, name }) => (
+        <button type="button" role="tab" id={`tab-${id}`} aria-controls={`install-${id}`}>
+          {name}
+        </button>
+      ))
+    }
+  </div>
+  {
+    browsers.map(({ id, name, address, steps, result, image, alt, marks }) => (
+      <div class="browser" id={`install-${id}`}>
+        <h4>{name}</h4>
+        <div>
+          <ol>
+            <li>
+              <a class="button" href={download}>Download the extension</a>
+              <br />
+              The file <b>fbwg-online.zip</b> goes to your <b>Downloads</b> folder. You can take the
+              extension out of the browser at any time.
+            </li>
+            <li>
+              Click on the yellow folder at the bottom of the screen and then on <b>Downloads</b>, on the
+              left. Click on the file with the right button of the mouse, choose <b>Extract All…</b> and
+              then <b>Extract</b>. Now you also have a folder called <b>fbwg-online</b>. If a new window
+              opens, you can close it.
+              <small>On a Mac: open <b>Downloads</b> in the Finder and double-click the file.</small>
+            </li>
+            <li>
+              Copy this address:
+              <span class="address">
+                <code>{address}</code>
+                <button type="button" data-copy={address} aria-live="polite" hidden>
+                  Copy
+                </button>
+              </span>
+              Press the keys <kbd>Ctrl</kbd> and <kbd>T</kbd> together: an empty page opens in a new tab,
+              and this one stays open in its own tab. Press <kbd>Ctrl</kbd> and <kbd>V</kbd>, and then
+              <kbd>Enter</kbd>.
+              <small>On a Mac: <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.</small>
+            </li>
+            <li>
+              Look at the new page: it is like the one in the picture. To read these steps again, click on
+              the tab of this website, at the top of the browser.
+            </li>
+            {steps.map((step) => (
+              <li set:html={step} />
+            ))}
+          </ol>
+          <p class="result">
+            When <b>FBWG Online</b> appears in the list, it is installed: come back to this tab.
+            <Fragment set:html={result} /> Is it not there, or do you see an error? Look at
+            <a href="#problems">Common problems</a>.
+          </p>
+        </div>
+        <div class="pictures">
+          <p class="note">
+            These are pictures, and the red numbers are the steps. If your browser is in another
+            language, the buttons are in the same place.
+          </p>
+          <Downloads />
+          <Window title={address}>
+            <Picture image={image} alt={alt} marks={marks} />
+          </Window>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>("#install [role=tab]")];
+
+  const select = (selected: HTMLButtonElement) => {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")!)!.hidden = !active;
+    }
+  };
+
+  for (const [index, tab] of tabs.entries()) {
+    const panel = document.getElementById(tab.getAttribute("aria-controls")!)!;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    tab.onclick = () => select(tab);
+    tab.onkeydown = (event) => {
+      const next = {
+        ArrowLeft: index - 1,
+        ArrowRight: index + 1,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs.at(next % tabs.length)!;
+      select(target);
+      target.focus();
+    };
+  }
+  document.querySelector<HTMLElement>("#install [role=tablist]")!.hidden = false;
+  select(tabs[navigator.userAgent.includes("Firefox/") ? 1 : 0]!);
+
+  // The clipboard only exists on secure pages.
+  if (navigator.clipboard)
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+      button.hidden = false;
+      button.onclick = () =>
+        navigator.clipboard.writeText(button.dataset.copy!).then(
+          () => (button.textContent = "Copied"),
+          () => (button.textContent = "Not copied: select the text"),
+        );
+    }
+</script>
+
+<style>
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 1.25rem;
+  }
+
+  [role="tab"] {
+    padding: 0.55rem 1.1rem 0.45rem;
+    border: 3px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: #3a3517;
+    color: var(--muted);
+    font: 700 1rem var(--heading);
+    cursor: pointer;
+  }
+
+  [role="tab"]:hover {
+    color: var(--text);
+  }
+
+  [role="tab"][aria-selected="true"] {
+    background: var(--stone);
+    color: #fff;
+  }
+
+  .browser {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1.5rem 2rem;
+    align-items: start;
+    padding: 1.5rem;
+    border: 10px solid var(--stone);
+    border-radius: 0 6px 6px;
+    background: #17160a;
+    box-shadow:
+      inset 0 0 0 3px var(--ink),
+      0 0 0 3px var(--ink);
+  }
+
+  .browser + .browser {
+    margin-top: 1rem;
+  }
+
+  /* With tabs there is only one at a time, and its tab already says which browser it is. */
+  [role="tabpanel"].browser {
+    margin-top: 0;
+  }
+
+  [role="tabpanel"] h4 {
+    display: none;
+  }
+
+  h4 {
+    grid-column: 1 / -1;
+    font-size: 1.15rem;
+    margin: 0;
+  }
+
+  ol {
+    padding-left: 1.4rem;
+    margin-block: 0;
+  }
+
+  li {
+    margin-bottom: 0.75rem;
+  }
+
+  li::marker {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* The names of files and buttons, in one piece. */
+  .browser :global(b) {
+    white-space: nowrap;
+  }
+
+  .address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block: 0.25rem;
+  }
+
+  [data-copy] {
+    padding: 0.1rem 0.7rem;
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    background: none;
+    color: var(--gold);
+    font: 700 0.9rem var(--heading);
+    cursor: pointer;
+  }
+
+  [data-copy]:hover {
+    background: var(--gold);
+    color: var(--ink);
+  }
+
+  /* They stay on the screen while the steps go by. */
+  .pictures {
+    display: grid;
+    gap: 1rem;
+    position: sticky;
+    top: 1rem;
+  }
+
+  small {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: 1.05rem;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.1rem;
+  }
+
+  .result {
+    margin: 1.25rem 0 0;
+    padding-top: 1rem;
+    border-top: 2px solid var(--stone);
+  }
+
+  .button {
+    font-size: 1rem;
+    padding: 0.5rem 1rem;
+    margin-top: 0.25rem;
+  }
+
+  @media (max-width: 40rem) {
+    .browser {
+      padding: 1rem 0.75rem;
+    }
+
+    [role="tab"] {
+      padding-inline: 0.7rem;
+      font-size: 0.85rem;
+    }
+  }
+</style>

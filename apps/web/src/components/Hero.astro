@@ -1,0 +1,53 @@
+---
+import Level from "./Level.astro";
+---
+
+<div class="hero">
+  <div class="wrap">
+    <h1>
+      Play <span class="fire">Fireboy</span> &amp; <span class="water">Watergirl</span> online with a
+      friend
+    </h1>
+    <p>A small free add-on for Chrome or Firefox that joins your game with the one of your friend, each on your own computer. No account.</p>
+    <p class="actions">
+      <a class="button" href="#play">Install it and play</a>
+      <a href="#games">See the seven games</a>
+    </p>
+  </div>
+  <Level />
+</div>
+
+<style>
+  .hero {
+    /* The light that falls from the ceiling of the temple. */
+    background: radial-gradient(ellipse 45rem 26rem at 50% 0, #d9cf7a38, transparent);
+    overflow: hidden;
+  }
+
+  .wrap {
+    position: relative;
+    text-align: center;
+    padding-top: clamp(2.25rem, 5vw, 3.5rem);
+  }
+
+  h1 {
+    margin: 0 auto 1rem;
+    max-width: 17em;
+  }
+
+  p {
+    margin-inline: auto;
+    max-width: 60ch;
+    font-size: 1.35rem;
+    text-wrap: balance;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    margin-block: 1.5rem 0;
+  }
+</style>

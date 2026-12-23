@@ -3,3 +3,4 @@ dist
 dist-firefox
 .cache
 *.zip
+.astro

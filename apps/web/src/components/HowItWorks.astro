@@ -1,0 +1,136 @@
+---
+import poster from "../assets/match.webp";
+import match from "../assets/match.webm";
+import { repo } from "../data/links.ts";
+---
+
+<section class="wrap" aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <p class="intro">The same match on both screens, with the delay of a normal home connection:</p>
+  <figure class="room">
+    <figcaption aria-hidden="true">
+      <b class="one">Fireboy’s screen</b>
+      <i></i>
+      <b class="two">Watergirl’s screen</b>
+    </figcaption>
+    <video
+      src={match}
+      poster={poster.src}
+      width={poster.width}
+      height={poster.height}
+      aria-label="The same level on two screens. Fireboy and Watergirl run, take diamonds and meet in the middle, at the same time on both"
+      preload="none"
+      controls
+      loop
+      muted
+      playsinline></video>
+  </figure>
+  <div class="columns">
+    <p>
+      <strong>The game runs on both computers</strong>
+      Only the moves and positions travel, directly between the two browsers. No server carries the match.
+    </p>
+    <p>
+      <strong>Your character answers at once</strong>
+      You see your friend with about 70 ms of delay on a normal home connection, less than a blink.
+    </p>
+    <p>
+      <strong>It is free and open source</strong>
+      You can read <a href={repo}>all the code</a>, and there is nothing to pay.
+    </p>
+  </div>
+</section>
+
+<script>
+  // It plays by itself while it is on the screen, unless the visitor prefers less movement.
+  const video = document.querySelector<HTMLVideoElement>("#how ~ figure video")!;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    video.controls = false;
+    new IntersectionObserver(([entry]) => {
+      if (entry!.isIntersecting) video.play().catch(() => (video.controls = true));
+      else video.pause();
+    }).observe(video);
+  }
+</script>
+
+<style>
+  .intro {
+    margin: -0.75rem 0 1.25rem;
+  }
+
+  figure {
+    margin: 0 0 2.5rem;
+  }
+
+  /* The columns and the gap are those of the video: 800, 40 and 800. */
+  figcaption {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    position: relative;
+    text-align: center;
+    padding: 0.6rem 0.25rem 0.5rem;
+    font: 800 clamp(0.7rem, 2.2vw, 1.1rem) / 1.3 var(--heading);
+  }
+
+  .one {
+    color: var(--fire);
+  }
+
+  .two {
+    color: var(--water);
+    grid-column: 2;
+  }
+
+  /* The signals of both players, which travel at the same time. */
+  i {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    width: 18%;
+    height: 14px;
+    background:
+      radial-gradient(circle, var(--fire) 4px, transparent 5px) 0 0 / 32px 14px,
+      radial-gradient(circle, var(--water) 4px, transparent 5px) 16px 0 / 32px 14px;
+    animation: signals 1s linear infinite;
+  }
+
+  @keyframes signals {
+    to {
+      background-position:
+        32px 0,
+        -16px 0;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    i {
+      display: none;
+    }
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: solid var(--ink);
+    border-width: 3px 3px 0;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1.25rem 2.5rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    display: block;
+    color: var(--gold);
+    font: 800 1.15rem/1.3 var(--heading);
+    margin-bottom: 0.4rem;
+  }
+</style>

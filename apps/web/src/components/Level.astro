@@ -1,0 +1,420 @@
+---
+// A small level that plays itself. As in the games, each player opens the way for the other:
+// the fire stands on the purple button so that the water can pass, and then the other way round.
+import Drop from "./Drop.astro";
+
+const FLOOR = 260;
+const wave = (from: number) => `M${from} ${FLOOR + 40}V${FLOOR + 6}${"q5-7 10 0t10 0".repeat(11)}V${FLOOR + 40}Z`;
+const pool = (from: number) => `M${from} ${FLOOR}H${from + 160}L${from + 140} ${FLOOR + 24}H${from + 20}Z`;
+const pools = [
+  { name: "lava", from: 230, color: "#ff3d14", light: "#ffb03a" },
+  { name: "lake", from: 810, color: "#1d9bf0", light: "#b5ecff" },
+];
+const gates = [
+  { owner: "fire", button: 720, gate: 470, color: "#b6e01e" },
+  { owner: "water", button: 420, gate: 790, color: "#c026d3" },
+];
+const doors = [
+  { owner: "fire", x: 555, color: "#ff4b1f", sign: "M4-18C2-12 4-9 7-5S11 1 11 5A11 11 0 0 1-11 5C-11 0-9-4-9-9-7-7-6-5-5-3-4-10-1-16 4-18Z" },
+  { owner: "water", x: 645, color: "#4fcbff", sign: "M0-16C4-7 9-3 9 5A9 9 0 0 1-9 5C-9-3-4-7 0-16Z" },
+];
+const gems = [
+  { owner: "fire", x: 310, color: "#ff2d1a" },
+  { owner: "water", x: 890, color: "#2cc3ff" },
+];
+const vines = [36, 176, 1024, 1150];
+const fireflies = [
+  [340, 90],
+  [430, 150],
+  [600, 70],
+  [760, 130],
+  [860, 80],
+];
+---
+
+<svg
+  class="level"
+  viewBox="0 0 1200 340"
+  preserveAspectRatio="xMidYMax slice"
+  role="img"
+  aria-label="A flame and a drop of water open the gates for each other and reach their doors"
+>
+  <defs>
+    <pattern id="level-bricks" width="96" height="48" y={FLOOR} patternUnits="userSpaceOnUse">
+      <path fill="#766a36" d="M0 0h96v48H0z"></path>
+      <path
+        stroke="#0b0a04"
+        stroke-opacity=".28"
+        stroke-width="2"
+        d="M0 1h96M0 25h96M24 1v24M72 25v24"></path>
+    </pattern>
+    <clipPath id="level-door"><path d="M-22-66h44V0h-44z"></path></clipPath>
+    {pools.map(({ name, from }) => (
+      <clipPath id={`level-${name}`}>
+        <path d={pool(from)} />
+      </clipPath>
+    ))}
+    <g id="level-vine">
+      <path
+        fill="none"
+        stroke="#0b0a04"
+        stroke-width="8"
+        stroke-linecap="round"
+        d="M0 0C-8-10 7-15 0-26-4-34 8-38 8-29"></path>
+      <path
+        fill="none"
+        stroke="#1f9a3f"
+        stroke-width="4"
+        stroke-linecap="round"
+        d="M0 0C-8-10 7-15 0-26-4-34 8-38 8-29"></path>
+      <path
+        fill="#1f9a3f"
+        stroke="#0b0a04"
+        stroke-width="2.5"
+        d="M2-3C10-14 22-12 26-4 18 2 10 3 2-3ZM-2-2C-8-10-18-9-22-3-15 3-8 3-2-2Z"></path>
+    </g>
+  </defs>
+
+  <g fill="url(#level-bricks)" stroke="#0b0a04" stroke-width="4">
+    <path d="M-4 96H214L190 120H-4ZM1204 96H986L1010 120H1204Z"></path>
+  </g>
+  <g transform="translate(108 96)" stroke="#0b0a04" stroke-width="3">
+    <path stroke-width="10" stroke-linecap="round" d="M0-8 20-40"></path>
+    <path stroke="#ffcb1f" stroke-width="5" stroke-linecap="round" d="M0-8 20-40"></path>
+    <circle cx="21" cy="-42" r="7" fill="#ffcb1f"></circle>
+    <path fill="#e0a106" d="M-28 0-20-13H20L28 0Z"></path>
+  </g>
+  <g transform="translate(1070 96)" stroke="#0b0a04" stroke-width="3">
+    <path fill="#a9a9a0" d="M-22-44h44V0h-44z"></path>
+    <path fill="#ffcb1f" d="M-22-44h14l-14 14zM22-44v14L8-44zM-22 0v-14L-8 0zM22 0H8l14-14z"></path>
+  </g>
+  {vines.map((x) => <use href="#level-vine" x={x} y="96" />)}
+  {fireflies.map(([x, y], index) => (
+    <circle class="firefly" style={`animation-delay:${index * -1.7}s`} cx={x} cy={y} r="2.5" />
+  ))}
+
+  {
+    doors.map(({ owner, x, color, sign }) => (
+      <g transform={`translate(${x} ${FLOOR})`} stroke="#0b0a04" stroke-width="3">
+        <path fill="#8d7e45" d="M-34 0v-80h68V0Z" />
+        <path fill="#0b0a04" d="M-22-66h44V0h-44z" />
+        <g clip-path="url(#level-door)">
+          <g class="slab">
+            <path fill="#5f542a" d="M-22-66h44V0h-44z" />
+            <path class={owner} transform="translate(0 -32)" fill={color} stroke-width="2.5" d={sign} />
+          </g>
+        </g>
+      </g>
+    ))
+  }
+  {
+    gates.map(({ owner, button, gate, color }) => (
+      <g stroke="#0b0a04" stroke-width="3">
+        <g class={`gate for-${owner}`}>
+          <path fill="#d6d6cc" d={`M${gate - 10} ${FLOOR + 4}v-104h20v104z`} />
+          <path fill={color} stroke-width="2" d={`M${gate - 3} ${FLOOR - 6}v-82h6v82z`} />
+        </g>
+        <path
+          class={`press for-${owner}`}
+          fill={color}
+          d={`M${button - 12} ${FLOOR}v-9q0-5 5-5h14q5 0 5 5v9z`}
+        />
+        <path fill="#ff9d1e" d={`M${button - 26} ${FLOOR + 1}l6-7h40l6 7z`} />
+      </g>
+    ))
+  }
+  {
+    gems.map(({ owner, x, color }) => (
+      <g transform={`translate(${x} 200)`}>
+        <g class={`gem of-${owner}`}>
+          <circle r="28" fill={color} opacity=".18" />
+          <path
+            fill={color}
+            stroke="#0b0a04"
+            stroke-width="3"
+            stroke-linejoin="round"
+            d="M-18-6-10-15H10L18-6 0 15Z"
+          />
+          <path fill="#fff" opacity=".55" d="M-15-6-9-13H-1L-6-6ZM-5-4H4L0 10Z" />
+        </g>
+      </g>
+    ))
+  }
+
+  <path
+    fill="url(#level-bricks)"
+    stroke="#0b0a04"
+    stroke-width="4"
+    d="M-4 260H230L250 284H370L390 260H810L830 284H950L970 260H1204V346H-4Z"></path>
+  {
+    pools.map(({ name, from, color, light }) => (
+      <>
+        <g clip-path={`url(#level-${name})`}>
+          <path class="wave" fill={color} stroke={light} stroke-width="3" d={wave(from - 30)} />
+        </g>
+        <path fill="none" stroke="#0b0a04" stroke-width="4" d={`M${from} 260l20 24h120l20-24`} />
+      </>
+    ))
+  }
+
+  <g class="walk of-fire"><Drop tone="fire" x="-26" y={FLOOR - 71} width="52" height="73" /></g>
+  <g class="walk of-water"><Drop tone="water" x="-26" y={FLOOR - 71} width="52" height="73" /></g>
+</svg>
+
+<style>
+  .level {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1200 / 340;
+    min-height: 15rem;
+    max-height: 32rem;
+    border-bottom: 4px solid var(--ink);
+  }
+
+  .wave {
+    animation: wave 1.2s linear infinite;
+  }
+
+  @keyframes wave {
+    to {
+      transform: translateX(20px);
+    }
+  }
+
+  .firefly {
+    fill: #f7ffb0;
+    animation: firefly 6s ease-in-out infinite alternate;
+  }
+
+  @keyframes firefly {
+    from {
+      opacity: 0.1;
+    }
+    50% {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0.2;
+      transform: translate(30px, -26px);
+    }
+  }
+
+  /* Every animation of the story lasts the same, so that they stay together. The position without
+     animation is the one that people who prefer less movement see. */
+  .walk,
+  .gate,
+  .press,
+  .slab,
+  .gem {
+    /* Not the short form: without a name, the build turns it into none. */
+    animation-duration: 13s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .walk.of-fire {
+    transform: translateX(420px);
+    animation-name: fire;
+  }
+
+  .walk.of-water {
+    transform: translateX(720px);
+    animation-name: water;
+  }
+
+  @keyframes fire {
+    0% {
+      transform: translateX(-60px);
+    }
+    26%,
+    46% {
+      transform: translateX(420px);
+    }
+    55%,
+    64% {
+      transform: translateX(555px);
+      opacity: 1;
+    }
+    69%,
+    100% {
+      transform: translateX(555px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes water {
+    0% {
+      transform: translateX(1260px);
+    }
+    28%,
+    32% {
+      transform: translateX(840px);
+    }
+    40%,
+    52% {
+      transform: translateX(720px);
+    }
+    57%,
+    64% {
+      transform: translateX(645px);
+      opacity: 1;
+    }
+    69%,
+    100% {
+      transform: translateX(645px);
+      opacity: 0;
+    }
+  }
+
+  .gate.for-water {
+    animation-name: open-for-water;
+  }
+
+  @keyframes open-for-water {
+    0%,
+    26% {
+      transform: none;
+    }
+    31%,
+    46% {
+      transform: translateY(100px);
+    }
+    51%,
+    100% {
+      transform: none;
+    }
+  }
+
+  .gate.for-fire {
+    transform: translateY(100px);
+    animation-name: open-for-fire;
+  }
+
+  @keyframes open-for-fire {
+    0%,
+    40% {
+      transform: none;
+    }
+    45%,
+    52% {
+      transform: translateY(100px);
+    }
+    57%,
+    100% {
+      transform: none;
+    }
+  }
+
+  .press {
+    transform: translateY(8px);
+  }
+
+  .press.for-water {
+    animation-name: press-fire;
+  }
+
+  .press.for-fire {
+    animation-name: press-water;
+  }
+
+  @keyframes press-fire {
+    0%,
+    25% {
+      transform: none;
+    }
+    26%,
+    46% {
+      transform: translateY(8px);
+    }
+    48%,
+    100% {
+      transform: none;
+    }
+  }
+
+  @keyframes press-water {
+    0%,
+    39% {
+      transform: none;
+    }
+    40%,
+    52% {
+      transform: translateY(8px);
+    }
+    54%,
+    100% {
+      transform: none;
+    }
+  }
+
+  .slab {
+    animation-name: slab;
+  }
+
+  @keyframes slab {
+    0%,
+    57% {
+      transform: none;
+    }
+    63%,
+    71% {
+      transform: translateY(-66px);
+    }
+    77%,
+    100% {
+      transform: none;
+    }
+  }
+
+  .gem.of-fire {
+    animation-name: take-fire;
+  }
+
+  .gem.of-water {
+    animation-name: take-water;
+  }
+
+  @keyframes take-fire {
+    0%,
+    19% {
+      transform: none;
+      opacity: 1;
+    }
+    22%,
+    90% {
+      transform: translateY(-50px) scale(1.5);
+      opacity: 0;
+    }
+    91% {
+      transform: none;
+      opacity: 0;
+    }
+    96%,
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes take-water {
+    0%,
+    24% {
+      transform: none;
+      opacity: 1;
+    }
+    27%,
+    90% {
+      transform: translateY(-50px) scale(1.5);
+      opacity: 0;
+    }
+    91% {
+      transform: none;
+      opacity: 0;
+    }
+    96%,
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+</style>
