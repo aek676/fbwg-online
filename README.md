@@ -22,8 +22,9 @@ repository contains no game files: the tests download them into `apps/extension/
 
 ## Play
 
-1. Download the `.zip` of the [latest version](https://github.com/aek676/fbwg-online/releases/latest)
-   and unzip it.
+1. Download [the latest `.zip`](https://github.com/aek676/fbwg-online/releases/latest/download/fbwg-online.zip)
+   and unzip it. To check that GitHub built it from this repository, run
+   `gh attestation verify fbwg-online.zip --repo aek676/fbwg-online`.
 2. Install it. Each player can use a different browser. If the versions are too different to play
    together, the panel says who has to update.
    - **Chrome, Edge, Brave…**: open `chrome://extensions`, turn on Developer mode, choose **Load
@@ -72,7 +73,7 @@ Wayland session.
 Players with different versions can play together if they share the number `PROTOCOL` of
 `apps/extension/src/net/protocol.ts`, which has to increase with every change that breaks that.
 
-Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
-the rest raise the patch number. If the repository has the secrets `WEB_EXT_API_KEY` and
-`WEB_EXT_API_SECRET`, from <https://addons.mozilla.org/developers/addon/api/key/>, Mozilla signs it for
-Firefox too.
+Every merge into `main` that changes the extension publishes a new version by itself: `feat` commits
+raise the minor number and the rest raise the patch number. Only commits that touch `apps/extension/`
+count. If the repository has the secrets `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`, from
+<https://addons.mozilla.org/developers/addon/api/key/>, Mozilla signs it for Firefox too.
