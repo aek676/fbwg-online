@@ -1,0 +1,58 @@
+name: Report a problem
+description: Something does not work when you play online
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Do not write personal data or the code of a room that you are using.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: What you did, what you expected and what you saw. You can paste pictures here.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Which game?
+      options:
+        - 1. The Forest Temple
+        - 2. The Light Temple
+        - 3. The Ice Temple
+        - 4. The Crystal Temple
+        - 5. Elements
+        - 6. Fairy Tales
+        - 7. And Friends
+        - Several of them
+        - None, it is about the website or the installation
+    validations:
+      required: true
+  - type: input
+    id: panel
+    attributes:
+      label: What does the panel of the extension say?
+      description: It is the box in the top left corner of the game.
+      placeholder: could not connect, trying again…
+  - type: input
+    id: browsers
+    attributes:
+      label: Browser and system of both players
+      placeholder: Me Firefox 162 on Linux, my friend Chrome 150 on Windows
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the extension
+      description: It is next to its name in the list of extensions of the browser.
+      placeholder: 0.7.0
+  - type: dropdown
+    id: network
+    attributes:
+      label: Where were you two?
+      options:
+        - In the same house
+        - In different houses
+        - One of us used mobile data, or the network of a university or company
+        - I was trying it alone
