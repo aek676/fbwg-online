@@ -10,10 +10,19 @@ import { type Control, decide, parseControl, type Setup } from "./rules.ts";
 
 const APP_ID = "fbwg-online-9c41d7e2";
 const RETRY_MS = 3000;
+/** A failed attempt may be bad luck. After these, it is probably the networks. */
+const MAX_FAILURES = 3;
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 
 export type RoomStatus =
-  "searching" | "connected" | "reconnecting" | "full" | "other-game" | "other-version" | "blocked";
+  | "searching"
+  | "connected"
+  | "reconnecting"
+  | "retrying"
+  | "full"
+  | "other-game"
+  | "other-version"
+  | "blocked";
 
 export interface RoomOptions extends Setup {
   code: string;
@@ -48,6 +57,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
   let refused: string | undefined; // the peer that we cannot play with, as the status says
   let status: RoomStatus | undefined;
   let hasConnected = false;
+  let failures = 0; // attempts to connect in a row
 
   const report = (next: RoomStatus) => {
     if (next === status) return;
@@ -63,6 +73,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
   const connect = () => {
     if (!partner || partner.connected) return;
     partner.connected = hasConnected = true;
+    failures = 0;
     report("connected");
     listener.onConnect();
   };
@@ -147,9 +158,11 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
       listener.onEvent(event);
     });
     current.onError((error) => {
+      if (room !== current || partner || error.code !== "peer-connect-failed") return;
+      failures++;
       // Once it has worked, a failure is a network that went away, not an impossible one.
-      if (room !== current || hasConnected || partner) return;
-      if (error.code === "peer-connect-failed") report("blocked");
+      if (!hasConnected) report(failures < MAX_FAILURES ? "retrying" : "blocked");
+      rejoin(); // by itself, Trystero may take a minute to try again
     });
   }
 
