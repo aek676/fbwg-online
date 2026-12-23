@@ -1,4 +1,5 @@
 // The parts of the game, Phaser 2 and Box2D that we use. They ship no types.
+import type { MaskManager } from "./masks.ts";
 
 export interface Vec2 {
   x: number;
@@ -121,5 +122,6 @@ export interface Game {
 declare global {
   const box2d: { b2Vec2: new (x: number, y: number) => Vec2 };
   const Phaser: { GAMES: (Game | null)[] };
+  const PIXI: { CanvasMaskManager: { prototype: MaskManager } };
   const requirejs: (module: string) => unknown;
 }
