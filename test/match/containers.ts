@@ -101,6 +101,7 @@ export function createComputers(options: Options) {
       if (browser === "firefox")
         return firefox.launchPersistentContext(profile, {
           ...common,
+          headless: false, // it has no WebGL without a screen, so it gets a virtual one
           args: ["-start-debugger-server", this.debugSocket(side), ...args],
           firefoxUserPrefs: FIREFOX_PREFS,
         });
@@ -161,8 +162,10 @@ function launcher(
     run.push("--env XDG_RUNTIME_DIR=/tmp");
     if (browser === "chromium") command.push("--ozone-platform=wayland");
   }
+  const screen = "(Xvfb :9 -screen 0 1280x800x24 &) && export DISPLAY=:9 && sleep 1";
   const netem = `tc qdisc add dev eth0 root netem delay ${ping / 2}ms ${jitter}ms loss ${loss}%`;
-  const inside = `${netem} && exec ${command.join(" ")}`;
+  const setup = browser === "firefox" && !window ? `${netem} && ${screen}` : netem;
+  const inside = `${setup} && exec ${command.join(" ")}`;
   return `#!/bin/sh\nexec ${run.join(" ")} ${IMAGE} sh -c '${inside}' ${browser} "$@"\n`;
 }
 
