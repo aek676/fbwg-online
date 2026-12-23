@@ -12,20 +12,20 @@ declare global {
 }
 
 const STATUS: Record<RoomStatus, string> = {
-  searching: "esperando a tu amigo",
-  connected: "conectado",
-  reconnecting: "conexión perdida, reconectando…",
-  full: "la sala está llena",
-  "other-game": "tu amigo tiene abierto otro juego",
-  "other-version": "tu amigo tiene otra versión de la extensión",
-  blocked: "vuestras redes no permiten la conexión directa",
+  searching: "waiting for your friend",
+  connected: "connected",
+  reconnecting: "connection lost, reconnecting…",
+  full: "the room is full",
+  "other-game": "your friend has another game open",
+  "other-version": "your friend has another version of the extension",
+  blocked: "your networks do not allow a direct connection",
 };
 
 function play(panel: Panel, isHost: boolean, code: string) {
   const game = "Phaser" in window ? Phaser.GAMES.find(Boolean) : undefined;
-  if (!game?.progress) return panel.status("Espera a que cargue el juego");
+  if (!game?.progress) return panel.status("Wait until the game loads");
   panel.hideSetup();
-  const show = (text: string) => panel.status(`Sala ${code} · ${text}`);
+  const show = (text: string) => panel.status(`Room ${code} · ${text}`);
   const room = openRoom({
     code,
     isHost,

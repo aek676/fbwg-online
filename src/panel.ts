@@ -19,11 +19,11 @@ const HTML = `
     input { width: 70px; text-transform: uppercase }
   </style>
   <div id="box">
-    <div id="status">Jugar online</div>
+    <div id="status">Play online</div>
     <div id="setup">
-      <button id="create">Crear sala</button>
-      <input id="code" placeholder="Código" maxlength="5">
-      <button id="join">Unirse</button>
+      <button id="create">Create room</button>
+      <input id="code" placeholder="Code" maxlength="5">
+      <button id="join">Join</button>
     </div>
   </div>`;
 
@@ -47,7 +47,7 @@ export function showPanel(actions: Actions): Panel {
   find("join").onclick = () => {
     const code = find<HTMLInputElement>("code").value.trim().toUpperCase();
     if (code.length === 5) actions.join(code);
-    else status("El código tiene 5 letras");
+    else status("The code has 5 letters");
   };
   document.body.append(root);
 

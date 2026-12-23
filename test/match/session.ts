@@ -50,9 +50,9 @@ export async function enterRoom() {
   await a.page.click("#fbwg-online #create");
   await a.page.waitForFunction(() => {
     const panel = document.querySelector("#fbwg-online")?.shadowRoot;
-    return panel?.getElementById("status")?.textContent?.startsWith("Sala");
+    return panel?.getElementById("status")?.textContent?.startsWith("Room");
   });
-  const code = (await status(a.page))?.match(/Sala (\w+)/)?.[1] ?? "";
+  const code = (await status(a.page))?.match(/Room (\w+)/)?.[1] ?? "";
   await b.page.fill("#fbwg-online #code", code);
   await b.page.click("#fbwg-online #join");
   await until("room connects", () => window.fbwg?.sync.online);
