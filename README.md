@@ -24,8 +24,12 @@ repository contains no game files: the tests download them into `.cache/`.
 
 1. Download the `.zip` of the [latest version](https://github.com/aek676/fbwg-online/releases/latest)
    and unzip it.
-2. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the
-   unzipped folder. Both players need the same version.
+2. Install it. Both players need the same version, but each can use a different browser.
+   - **Chrome, Edge, Brave…**: open `chrome://extensions`, turn on Developer mode, choose **Load
+     unpacked** and select the unzipped folder.
+   - **Firefox** (140 or later): open `about:debugging#/runtime/this-firefox`, choose **Load
+     Temporary Add-on** and select the `manifest.json` of the unzipped folder. Firefox forgets it when
+     it closes. If the version has an `.xpi`, open that file with Firefox instead: it stays.
 3. Open the same game and press Play. One player creates a room and the other joins
    with the code.
 
@@ -54,10 +58,15 @@ mise tasks                 # lists the tasks
 - `mise run connect` tests the connection alone, without the game.
 - `mise run try [ping] [jitter] [loss] [game]` lets you play against yourself in two windows.
 
-Only the last four need anything else: Linux and [Podman](https://podman.io). If you don't have it,
+These four use Chromium. `BROWSERS=firefox` before the command changes it, and
+`BROWSERS=firefox,chromium` gives each computer its own.
+
+Only those four need anything else: Linux and [Podman](https://podman.io). If you don't have it,
 `mise bootstrap packages apply` installs it on Fedora, Debian and Ubuntu. Each simulated computer is
 a container, built the first time from `test/match/Containerfile`. `try` shows its windows on your
 Wayland session.
 
 Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
-the rest raise the patch number.
+the rest raise the patch number. If the repository has the secrets `WEB_EXT_API_KEY` and
+`WEB_EXT_API_SECRET`, from <https://addons.mozilla.org/developers/addon/api/key/>, Mozilla signs it for
+Firefox too.

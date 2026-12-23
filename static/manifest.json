@@ -3,6 +3,13 @@
   "name": "FBWG Online",
   "description": "Online co-op for the Fireboy & Watergirl saga, directly between two browsers.",
   "minimum_chrome_version": "111",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "fbwg-online@aek676.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["websiteActivity"] }
+    }
+  },
   "content_scripts": [
     {
       "matches": [

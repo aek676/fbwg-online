@@ -4,6 +4,7 @@ import type { Page } from "playwright-core";
 
 import type { Game } from "../../src/game/types.ts";
 import { type Computer, twoComputers } from "./computers.ts";
+import { chosenBrowsers } from "./containers.ts";
 import { installHelpers } from "./page.ts";
 
 const [ping, jitter, loss, game, ...rest] = process.argv.slice(2);
@@ -12,6 +13,7 @@ export const args = rest;
 export const { a, b, close } = await twoComputers({
   headless: true,
   game: Number(game),
+  browsers: chosenBrowsers(),
   ping: Number(ping),
   jitter: Number(jitter),
   loss: Number(loss),

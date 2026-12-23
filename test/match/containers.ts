@@ -4,7 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { type BrowserType, chromium } from "playwright-core";
+import { type BrowserType, chromium, firefox } from "playwright-core";
+
+import { FIREFOX, FIREFOX_PREFS, installFirefox } from "./firefox.ts";
 
 const IMAGE = "localhost/fbwg-computer";
 const SIDES = ["a", "b"] as const;
@@ -13,6 +15,7 @@ const SIDES = ["a", "b"] as const;
 export const HOST = "host.containers.internal";
 
 export type Side = (typeof SIDES)[number];
+export type Browser = "chromium" | "firefox";
 export type LaunchOptions = NonNullable<Parameters<BrowserType["launchPersistentContext"]>[1]>;
 
 export interface Network {
@@ -24,6 +27,14 @@ export interface Network {
 interface Options extends Network {
   mounts: string[]; // folders that the browsers read
   window: boolean; // shows the browsers on this Wayland session
+}
+
+/** The browser of each computer: BROWSERS=firefox,chromium. By default, Chromium in both. */
+export function chosenBrowsers(): [Browser, Browser] {
+  const [a = "chromium", b = a] = process.env.BROWSERS?.split(",") ?? [];
+  const known = (name: string) => name === "chromium" || name === "firefox";
+  if (!known(a) || !known(b)) throw new Error(`Unknown browser in ${a},${b}`);
+  return [a, b];
 }
 
 /** Does nothing if the image is up to date. The first time takes a few minutes. */
@@ -53,7 +64,7 @@ export function createComputers(options: Options) {
     process.once(signal, () => process.exit(130));
   podman("network", "create", name);
 
-  /** Chromium's traffic with the other container goes through this address. */
+  /** The browser's traffic with the other container goes through this address. */
   const address = (side: Side) => {
     const format = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}";
     return podman("inspect", "--format", format, `${name}-${side}`);
@@ -69,11 +80,16 @@ export function createComputers(options: Options) {
       const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
       return { key: read("key.pem"), cert: read("cert.pem") };
     },
+    /** Where Firefox listens to `addExtension`. */
+    debugSocket: (side: Side) => path.join(dir, `debug-${side}`),
     /** Starts the browser of one computer. */
-    launch(side: Side, { args = [], ...playwright }: LaunchOptions) {
+    async launch(side: Side, browser: Browser, { args = [], ...playwright }: LaunchOptions) {
+      if (browser === "firefox") installFirefox();
       const script = path.join(dir, `browser-${side}`);
-      fs.writeFileSync(script, launcher(`${name}-${side}`, name, dir, options), { mode: 0o755 });
-      return chromium.launchPersistentContext(path.join(dir, side), {
+      const container = `${name}-${side}`;
+      const profile = path.join(dir, side);
+      fs.writeFileSync(script, launcher(container, name, dir, browser, options), { mode: 0o755 });
+      const common = {
         ...playwright,
         executablePath: script,
         ignoreHTTPSErrors: true,
@@ -81,6 +97,16 @@ export function createComputers(options: Options) {
         handleSIGINT: false,
         handleSIGTERM: false,
         handleSIGHUP: false,
+      };
+      if (browser === "firefox")
+        return firefox.launchPersistentContext(profile, {
+          ...common,
+          headless: false, // it has no WebGL without a screen, so it gets a virtual one
+          args: ["-start-debugger-server", this.debugSocket(side), ...args],
+          firefoxUserPrefs: FIREFOX_PREFS,
+        });
+      return chromium.launchPersistentContext(profile, {
+        ...common,
         args: [
           "--no-sandbox",
           // The simulated network has private addresses only.
@@ -105,9 +131,17 @@ export function createComputers(options: Options) {
   };
 }
 
-/** A script that runs Chromium in a container of its own. */
-function launcher(container: string, network: string, dir: string, options: Options) {
-  const { ping, jitter, loss, mounts, window } = options;
+/** A script that runs a browser in a container of its own. */
+function launcher(
+  container: string,
+  network: string,
+  dir: string,
+  browser: Browser,
+  options: Options,
+) {
+  const { ping, jitter, loss, window } = options;
+  const mounts = [dir, ...options.mounts];
+  if (browser === "firefox") mounts.push(path.dirname(FIREFOX));
   const run = [
     "podman run --rm --interactive",
     // Playwright controls the browser through these pipes, not through the network.
@@ -116,21 +150,25 @@ function launcher(container: string, network: string, dir: string, options: Opti
     "--cap-add NET_ADMIN --user root --shm-size=1g",
     // Otherwise SELinux keeps the container away from the folders and the GPU.
     "--security-opt label=disable",
-    ...[dir, ...mounts].map((folder) => `--volume '${folder}:${folder}'`),
+    ...mounts.map((folder) => `--volume '${folder}:${folder}'`),
   ];
   if (fs.existsSync("/dev/dri")) run.push("--device /dev/dri");
-  const chromium = ["chromium-browser", '"$@"'];
+  const command = [browser === "firefox" ? FIREFOX : "chromium-browser", '"$@"'];
   if (window) {
     const { XDG_RUNTIME_DIR = "", WAYLAND_DISPLAY } = process.env;
     if (!WAYLAND_DISPLAY) throw new Error("Showing the windows needs a Wayland session");
     const socket = path.resolve(XDG_RUNTIME_DIR, WAYLAND_DISPLAY);
     run.push(`--volume '${socket}:/run/wayland' --env WAYLAND_DISPLAY=/run/wayland`);
     run.push("--env XDG_RUNTIME_DIR=/tmp");
-    chromium.push("--ozone-platform=wayland");
+    if (browser === "chromium") command.push("--ozone-platform=wayland");
   }
+  const screen =
+    "(Xvfb :9 -screen 0 1280x800x24 &) && until [ -e /tmp/.X11-unix/X9 ]; do sleep 0.1; done" +
+    " && export DISPLAY=:9";
   const netem = `tc qdisc add dev eth0 root netem delay ${ping / 2}ms ${jitter}ms loss ${loss}%`;
-  const inside = `${netem} && exec ${chromium.join(" ")}`;
-  return `#!/bin/sh\nexec ${run.join(" ")} ${IMAGE} sh -c '${inside}' chromium "$@"\n`;
+  const setup = browser === "firefox" && !window ? `${netem} && ${screen}` : netem;
+  const inside = `${setup} && exec ${command.join(" ")}`;
+  return `#!/bin/sh\nexec ${run.join(" ")} ${IMAGE} sh -c '${inside}' ${browser} "$@"\n`;
 }
 
 function podman(...args: string[]) {
