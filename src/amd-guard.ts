@@ -17,3 +17,5 @@ Object.defineProperty(window, "define", {
     define.amd = original.amd;
   },
 });
+
+export {}; // without this it would not be a module
