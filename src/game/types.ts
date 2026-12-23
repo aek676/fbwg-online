@@ -28,12 +28,28 @@ export interface Key {
   readonly isDown: boolean;
 }
 
+export interface Cursors {
+  left: Key;
+  right: Key;
+  up: Key;
+  updateKeys?(): void; // friends read the keyboard with it, once per frame
+}
+
 export interface Character {
   body: { data: Body };
-  cursors: { left: Key; right: Key; up: Key };
+  cursors: Cursors;
   data: { diamonds: number; silverDiamond: number };
   dying?: boolean;
   kill(): void;
+}
+
+/** Players drag them with the mouse, which pulls the anchor. */
+export interface Fairy {
+  ball: Body; // what is seen
+  elbow: Body;
+  anchor: Body;
+  dragging?: boolean | "canceled";
+  dragTarget: Vec2; // where it flies to
 }
 
 export interface Diamond {
@@ -65,6 +81,8 @@ export interface Level {
   door1: { body: { data: Body } };
   door2: { body: { data: Body } };
   objects: Device[];
+  fairies?: Fairy[]; // since the sixth game
+  friends?: Character[]; // in the seventh one
   levelData: LevelData;
   ended?: boolean;
   startLevel(): void;
@@ -80,6 +98,7 @@ interface Temple {
 
 export interface Game {
   paused: boolean;
+  gameConfig?: { canRevive?: boolean };
   currentTemple?: Temple;
   menuMusic?: { stop(): void };
   progress?: { get(key: "temples"): Temple[] };

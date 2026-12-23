@@ -32,8 +32,8 @@ async function play(part: string, output: "inherit" | "pipe") {
 buildImage(); // so that it does not count against the time of the matches
 // "move" measures latency, so it runs alone.
 const moved = await play("move", "inherit");
-// "objects" is made for the first level of the first game.
-const parts = game === "1" ? ["objects", "rules"] : ["rules"];
+const special: Record<string, string[]> = { 1: ["objects"], 6: ["fairies"], 7: ["friends"] };
+const parts = ["rules", ...(special[game] ?? [])];
 // CI runners are too small for two matches at once: the games drift apart.
 const others: boolean[] = [];
 if (process.env.CI) for (const part of parts) others.push(await play(part, "inherit"));

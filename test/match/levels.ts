@@ -46,6 +46,7 @@ function differences(one: World, film: World[], max: number) {
       return Math.abs(value - (q?.at[i] ?? Number.NaN)) <= margin;
     }) ?? false;
   one.characters.forEach((_, i) => compare(`character ${i}`, (w) => w.characters[i], near));
+  one.fairies.forEach((_, i) => compare(`fairy ${i}`, (w) => w.fairies[i], near));
   one.objects.forEach(({ type, bodies }, i) => {
     // The state of a slider is a number with decimals, and some devices have none.
     const same = (p?: number, q?: number) => p === q || Math.abs(Number(p) - Number(q)) < 0.01;
@@ -58,6 +59,8 @@ function differences(one: World, film: World[], max: number) {
   return found;
 }
 
+const withoutFairies = (world: World) => ({ ...world, fairies: [] }); // they never stop
+
 /** Waits until nothing moves, if that ever happens, and then both games must be equal. */
 async function compare(name: string) {
   let found: string[] = [];
@@ -66,7 +69,10 @@ async function compare(name: string) {
     const films = await both(() => helpers.film());
     const middle = films[0].at(films[0].length / 2) as World;
     found = differences(middle, films[1], 0.15);
-    still = films.every((film) => !differences(film[0] as World, film.slice(-1), 0.02).length);
+    still = films.every((film) => {
+      const [first, last] = [film[0] as World, film.at(-1) as World];
+      return !differences(withoutFairies(first), [withoutFairies(last)], 0.02).length;
+    });
   }
   check(name, found.length === 0, `${still ? "" : "(still moving) "}${found.join("; ")}`);
 }
@@ -136,18 +142,56 @@ async function use(name: string, player: number, type: string, index: number, sp
     console.log(`     ${name}: ${player ? "the guest" : "the host"} cannot reach ${type} ${index}`);
 }
 
+/** A player moves a friend while the other one moves the next. */
+async function moveFriends(name: string, count: number) {
+  for (let first = 0; first < count; first += 2) {
+    await Promise.all(
+      computers.map(async ({ page }, player) => {
+        if (first + player >= count) return;
+        await page.evaluate((index) => helpers.choose(index), first + player);
+        await hold(page, "g", 400);
+        await hold(page, "y", 80);
+        await hold(page, "j", 700);
+      }),
+    );
+    await compare(`${name} friends from ${first}`);
+  }
+}
+
+/** Both drag fairies with the mouse. */
+async function dragFairies(name: string, count: number) {
+  await Promise.all(
+    computers.map(async ({ page }, player) => {
+      if (player >= count) return;
+      const at = () => page.evaluate((index) => helpers.pointAt(index), player);
+      const start = await at();
+      const { mouse } = page;
+      await mouse.move(start.x, start.y);
+      await mouse.down();
+      const held = await page.evaluate((i) => helpers.level().fairies?.[i]?.dragging, player);
+      for (let i = 1; i <= 10; i++) {
+        await mouse.move(start.x + i * (player ? -8 : 8), start.y - i * 4);
+        await Bun.sleep(50);
+      }
+      await mouse.up();
+      const end = await at();
+      const distance = Math.hypot(end.x - start.x, end.y - start.y).toFixed();
+      console.log(`     ${name}: fairy ${player} ${held ? `moved ${distance} px` : "not caught"}`);
+    }),
+  );
+  await compare(`${name} fairies`);
+}
+
 async function testLevel(file: string, turn: number) {
   const name = file.replace("levels/", "").replace(".json", "");
   await startLevel(file);
-  // Characters often land in the wrong liquid here, and dying would end the level.
-  await both(() => {
-    for (const character of [helpers.level().pers1, helpers.level().pers2])
-      character.kill = () => {};
-  });
+  await both(() => helpers.protect()); // here characters often land in the wrong liquid
   const [shapeA, shapeB] = await both(() => {
     const { children } = helpers.game().layers.underGround;
     return {
       objects: helpers.level().objects.map((o) => o.options.type),
+      friends: helpers.level().friends?.length ?? 0,
+      fairies: helpers.level().fairies?.length ?? 0,
       diamonds: children.filter((c) => c.grabbed).map((c) => c.data?.char),
     };
   });
@@ -161,6 +205,8 @@ async function testLevel(file: string, turn: number) {
   await Promise.all([hold(a.page, "w", 80), hold(b.page, "w", 80)]);
   await takeDiamonds();
   await compare(`${name} start`);
+  if (shapeA.fairies) await dragFairies(name, shapeA.fairies);
+  if (shapeA.friends) await moveFriends(name, shapeA.friends);
 
   for (const type of new Set(shapeA.objects)) {
     const count = await a.page.evaluate((t) => helpers.parts(t).length, type);

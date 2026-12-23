@@ -2,7 +2,7 @@
 // link with delay, jitter and loss. Everything is derived from a seed.
 
 import { PlaybackClock } from "../../src/net/clock.ts";
-import { LET_GO, SharedObjects } from "../../src/net/objects.ts";
+import { GRIP, LET_GO, SharedObjects } from "../../src/net/objects.ts";
 import type { Pose, Snapshot } from "../../src/net/protocol.ts";
 import { Track } from "../../src/net/track.ts";
 
@@ -100,7 +100,8 @@ export function simulate(network: Network, seed = 1) {
       }
 
       touching.forEach((touch, index) => {
-        me.objects.touch(index, touch[who] === true, touch[1 - who] === true, start);
+        const [mine, theirs] = [who, 1 - who].map((i) => (touch[i] ? GRIP.TOUCH : GRIP.NONE));
+        me.objects.hold(index, mine ?? GRIP.NONE, theirs ?? GRIP.NONE, start);
       });
       const snapshot: Snapshot = {
         round: 1,

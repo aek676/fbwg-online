@@ -13,11 +13,13 @@ const { a, b, close } = await twoComputers({
   beforeLoad: () => {
     const wait = setInterval(() => {
       const game = window.Phaser?.GAMES[0] as
-        (Game & { load: { hasLoaded: boolean }; config: { devSkipAds: boolean } }) | undefined;
-      if (!game?.load.hasLoaded || game.state.current !== "load") return;
+        (Game & { load: { hasLoaded: boolean }; config: object }) | undefined;
+      if (!game?.load.hasLoaded || game.state.current === "boot") return;
       clearInterval(wait);
-      game.config.devSkipAds = true;
-      h5branding.SplashLoader.getInstance().onPlayButtonClick();
+      // Only one of the windows can have the focus.
+      Object.assign(game.config, { devSkipAds: true, pauseOnBlur: false });
+      if (game.state.current === "load" && "h5branding" in window)
+        h5branding.SplashLoader.getInstance().onPlayButtonClick();
     }, 200);
   },
 });

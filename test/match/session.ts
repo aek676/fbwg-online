@@ -2,6 +2,7 @@
 // The arguments start with <ping ms> <jitter ms> <loss %> <game>.
 import type { Page } from "playwright-core";
 
+import type { Game } from "../../src/game/types.ts";
 import { type Computer, twoComputers } from "./computers.ts";
 import { installHelpers } from "./page.ts";
 
@@ -57,19 +58,21 @@ export async function enterRoom() {
   await until("room connects", () => window.fbwg?.sync.online);
 }
 
-/** Skips the splash screen. A new profile may go straight into level 1. */
+/** Skips the splash screen, which all but the last game have. A new profile may go into level 1. */
 export async function openMenu() {
   await until("game loads", () => {
     const game = helpers.game() as unknown as {
       state: { current: string };
       load: { hasLoaded: boolean };
     };
-    return game.state.current === "load" && game.load.hasLoaded;
+    return !["boot", "load"].includes(game.state.current) || game.load.hasLoaded;
   });
   await both(() => {
-    (helpers.game() as unknown as { config: { devSkipAds: boolean } }).config.devSkipAds = true;
+    const { config, state } = helpers.game() as Game & { config: { devSkipAds: boolean } };
+    config.devSkipAds = true;
     // The visible button needs a third-party script that the tests block.
-    h5branding.SplashLoader.getInstance().onPlayButtonClick();
+    if (state.current === "load" && "h5branding" in window)
+      h5branding.SplashLoader.getInstance().onPlayButtonClick();
   });
   await until("menu opens", () =>
     ["menu", "levelMenu", "level"].includes(helpers.game().state.current),

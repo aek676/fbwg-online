@@ -16,12 +16,17 @@ const SHARED_DEVICE =
 const PRECISION = 0.0001;
 
 /** What both players have to share of a level, always in the same order. */
-export function partsOf({ objects }: Level): Part[] {
-  const shared = objects.filter(({ options }) => SHARED_DEVICE.test(options.type));
-  return shared.flatMap((device) => {
-    const handles = [device, ...slidersOf(device, objects)].flatMap(bodiesOf);
-    return bodiesOf(device).map((body) => ({ body, handles }));
-  });
+export function partsOf({ objects, fairies = [], friends = [] }: Level): Part[] {
+  const together = (bodies: Body[], handles = bodies) => bodies.map((body) => ({ body, handles }));
+  return [
+    ...objects
+      .filter(({ options }) => SHARED_DEVICE.test(options.type))
+      .flatMap((device) =>
+        together(bodiesOf(device), [device, ...slidersOf(device, objects)].flatMap(bodiesOf)),
+      ),
+    ...fairies.flatMap(({ ball, elbow, anchor }) => together([ball, elbow, anchor])),
+    ...friends.flatMap(({ body }) => together([body.data])),
+  ];
 }
 
 /** What turns a mirror of the endless kind, which also gives way when somebody leans on it. */

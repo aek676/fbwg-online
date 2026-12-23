@@ -33,6 +33,10 @@ jobs:
   match:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [1, 6, 7] # to share devices, fairies and friends
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -41,10 +45,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .cache
-          key: game-${{ hashFiles('test/match/computers.ts') }}
+          key: game-${{ matrix.game }}-${{ hashFiles('test/match/computers.ts') }}
       # The containers have no privileges to load it, and need it to delay their packets.
       - run: sudo modprobe sch_netem
-      - run: mise run match
+      - run: mise run match 50 5 0.25 ${{ matrix.game }}
 
   # Every merge into main becomes a version, with the extension as a zip.
   release:

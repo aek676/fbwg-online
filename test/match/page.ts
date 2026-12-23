@@ -1,5 +1,5 @@
 // Helpers that run inside the page, next to the game.
-import type { Body, Device, Game, Level, Vec2 } from "../../src/game/types.ts";
+import type { Body, Character, Device, Fairy, Game, Level, Vec2 } from "../../src/game/types.ts";
 
 export interface Frame {
   time: number;
@@ -18,7 +18,8 @@ export interface Place {
 
 /** Everything that must end up equal in both games. */
 export interface World {
-  characters: Place[];
+  characters: Place[]; // friends too
+  fairies: Place[]; // they never stop
   objects: { type: string; state: number; bodies: Place[] }[];
   taken: boolean[];
   diamonds: number[];
@@ -41,6 +42,14 @@ interface SolidBody extends Body {
       to: Vec2,
     ): void;
   };
+}
+
+/** What only the tests use of the screen. */
+interface Screen {
+  camera: { scale: Vec2 };
+  realWidth: number;
+  realHeight: number;
+  level: { root: Vec2 & { scale: Vec2 } };
 }
 
 interface Helpers {
@@ -67,6 +76,12 @@ interface Helpers {
   touches(type: string, index: number): boolean;
   /** What happens during a moment, frame by frame. */
   film(): Promise<World[]>;
+  /** Makes everyone immortal, as dying ends the level. */
+  protect(): void;
+  /** Chooses the friend that this player moves with G, J and Y. */
+  choose(index: number): void;
+  /** Where a fairy is on the screen, for the mouse. */
+  pointAt(index: number): Vec2;
   record(): void;
   stopRecording(): Frame[];
 }
@@ -82,9 +97,14 @@ declare global {
 }
 
 export function installHelpers() {
-  const sync = () => {
-    if (!window.fbwg) throw new Error("No room yet");
-    return window.fbwg.sync;
+  const shared = () => {
+    const level = window.fbwg?.sync.shared;
+    if (!level) throw new Error("The players are not in the same level");
+    return level;
+  };
+  const everyone = () => {
+    const { pers1, pers2, friends = [] } = helpers.level();
+    return [pers1, pers2, ...friends];
   };
   const bodies = ({ body, joint, platform, platform1, platform2 }: Device): Body[] => {
     if (platform1 && platform2) return [platform1.body.data, platform2.body.data];
@@ -112,7 +132,7 @@ export function installHelpers() {
       return fraction;
     };
     const end = new box2d.b2Vec2(x + 3 * dx, y + 3 * dy);
-    solid(sync().local.body.data).GetWorld().RayCast(seen, new box2d.b2Vec2(x, y), end);
+    solid(shared().local.body.data).GetWorld().RayCast(seen, new box2d.b2Vec2(x, y), end);
     return room;
   };
   /** Half the width and height of a body. */
@@ -128,16 +148,17 @@ export function installHelpers() {
     return half;
   };
   const snapshot = (): World => {
-    const { pers1, pers2, objects } = helpers.level();
+    const { objects, fairies = [] } = helpers.level();
     return {
-      characters: [pers1, pers2].map(({ body }) => placeOf(body.data)),
+      characters: everyone().map(({ body }) => placeOf(body.data)),
+      fairies: fairies.map(({ ball }) => placeOf(ball)),
       objects: objects.map((o) => ({
         type: o.options.type,
         state: o.state,
         bodies: bodies(o).map(placeOf),
       })),
-      taken: sync().diamonds.map((d) => d.taken),
-      diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
+      taken: shared().diamonds.map((d) => d.taken),
+      diamonds: everyone().flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
     };
   };
   let frames: Frame[] = [];
@@ -151,7 +172,7 @@ export function installHelpers() {
     },
     device: (type) => helpers.level().objects.find((o) => o.options.type === type),
     jump: (x, y) => {
-      const body = sync().local.body.data;
+      const body = shared().local.body.data;
       body.SetTransformXYRadians(x, y, 0);
       body.SetLinearVelocity(new box2d.b2Vec2(0, 0));
       body.SetAwake(true);
@@ -164,7 +185,7 @@ export function installHelpers() {
         lever: helpers.device("lever")?.state,
         box: helpers.where(helpers.device("box")),
         platforms: objects.filter((o) => o.options.type === "platform").map(helpers.where),
-        taken: sync().diamonds.map((d) => d.taken),
+        taken: shared().diamonds.map((d) => d.taken),
         diamonds: [pers1.data.diamonds, pers2.data.diamonds],
       };
     },
@@ -173,7 +194,7 @@ export function installHelpers() {
       const part = partsOf(type)[index];
       if (!part) return false;
       const { x, y } = part.GetPosition();
-      const [me, it] = [size(sync().local.body.data), size(part)];
+      const [me, it] = [size(shared().local.body.data), size(part)];
       if (from === "beside") {
         const room = roomFrom(x, y + 0.2, side, 0) - me.width;
         const touching = me.width + it.width;
@@ -189,9 +210,28 @@ export function installHelpers() {
     },
     touches: (type, index) => {
       const part = partsOf(type)[index];
-      for (let edge = sync().local.body.data.GetContactList(); edge; edge = edge.next)
+      for (let edge = shared().local.body.data.GetContactList(); edge; edge = edge.next)
         if (edge.other === part && edge.contact.IsTouching()) return true;
       return false;
+    },
+    protect: () => {
+      for (const character of everyone()) character.kill = () => {};
+    },
+    choose: (index) => {
+      const friend = helpers.level().friends?.[index] as
+        (Character & { onSelect(): void }) | undefined;
+      friend?.onSelect();
+    },
+    pointAt: (index) => {
+      // The inverse of what the game does with the mouse.
+      const { camera, realWidth, realHeight, level } = helpers.game() as unknown as Screen;
+      const { x = Number.NaN, y = Number.NaN } =
+        (helpers.level().fairies as Fairy[])[index]?.ball.GetPosition() ?? {};
+      const { root } = level;
+      return {
+        x: (root.x + realWidth / 2 - x * 32 * root.scale.x) * camera.scale.x,
+        y: (root.y + realHeight / 2 - y * 32 * root.scale.y) * camera.scale.y,
+      };
     },
     film: async () => {
       const frames: World[] = [];
