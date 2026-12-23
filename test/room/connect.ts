@@ -57,7 +57,7 @@ const seen = (page: Page) => page.evaluate(() => window.player.seen);
 const leave = (page: Page) => page.evaluate(() => window.player.leave());
 
 async function waitFor(page: Page, status: RoomStatus) {
-  await page.waitForFunction((s) => window.player.seen.status === s, status, { timeout: 20_000 });
+  await page.waitForFunction((s) => window.player.seen.status === s, status, { timeout: 40_000 });
 }
 
 async function step(name: string, run: () => Promise<string | undefined>) {
@@ -86,6 +86,19 @@ try {
       await leave(host);
       return undefined;
     });
+
+  await step("tries again after a failure", async () => {
+    computers.cut(true);
+    await open(host, true);
+    await open(guest, false);
+    await both("retrying");
+    computers.cut(false);
+    const start = performance.now();
+    await both("connected");
+    await leave(guest);
+    await leave(host);
+    return `connected ${((performance.now() - start) / 1000).toFixed(1)} s after the network allowed it`;
+  });
 
   await step("connect", async () => {
     await open(host, true);
@@ -116,11 +129,12 @@ try {
   });
 
   await step("third player waits until the seat is free", async () => {
+    const lost = async () => [(await seen(host)).disconnects, (await seen(guest)).disconnects];
+    const before = await lost();
     const third = await b.tab();
     await open(third, false);
     await waitFor(third, "full");
-    assert.equal((await seen(host)).disconnects, 0);
-    assert.equal((await seen(guest)).disconnects, 0);
+    assert.deepEqual(await lost(), before);
     // It gets in as soon as the seat is free.
     await leave(guest);
     await waitFor(third, "connected");

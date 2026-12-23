@@ -15,6 +15,7 @@ const STATUS: Record<RoomStatus, string> = {
   searching: "waiting for your friend",
   connected: "connected",
   reconnecting: "connection lost, reconnecting…",
+  retrying: "could not connect, trying again…",
   full: "the room is full",
   "other-game": "your friend has another game open",
   "other-version": "your friend has another version of the extension",
