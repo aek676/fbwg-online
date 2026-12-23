@@ -1,0 +1,98 @@
+name: Extension
+
+# Only changes to the extension play the matches and publish a version.
+on:
+  pull_request:
+    paths: &paths
+      - apps/extension/**
+      - package.json
+      - bun.lock
+      - mise.toml
+      - .github/workflows/extension.yml
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+# Only runs of the same pull request cancel each other.
+concurrency:
+  group: extension-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Plays a real match between two simulated computers.
+  match:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [1, 6, 7] # to share devices, fairies and friends
+        browsers: ["chromium,chromium", "firefox,chromium"]
+        include:
+          - { game: 1, browsers: "firefox,firefox" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: bun install --frozen-lockfile
+      # The game files and the Firefox of the tests. The image of the computers is built every time: caching it saves little.
+      - uses: actions/cache@v6
+        with:
+          path: apps/extension/.cache
+          key: game-${{ matrix.game }}-firefox-${{ contains(matrix.browsers, 'firefox') }}-${{ hashFiles('apps/extension/test/match/computers.ts', 'bun.lock') }}
+      # The containers have no privileges to load it, and need it to delay their packets.
+      - run: sudo modprobe sch_netem
+      - run: mise run match 50 5 0.25 ${{ matrix.game }}
+        env:
+          BROWSERS: ${{ matrix.browsers }}
+
+  # Every merge into main becomes a version, with the extension as a zip.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: match
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: release
+    permissions:
+      contents: write
+      # For the attestation.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version depends on the tags and commits
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: bun install --frozen-lockfile
+      # The job `check` is in another workflow, which this one cannot wait for.
+      - run: mise run check
+      - run: mise run release
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Proves that this workflow built the zip. There is none when there was nothing to publish.
+      - if: hashFiles('apps/extension/fbwg-online.zip') != ''
+        uses: actions/attest@v4
+        with:
+          subject-path: apps/extension/fbwg-online.zip
+
+  # Firefox only keeps extensions signed by Mozilla. Skipped until the repository has the keys.
+  firefox:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+      WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: bun install --frozen-lockfile
+      - if: env.WEB_EXT_API_KEY != ''
+        run: mise run sign
+        env:
+          GH_TOKEN: ${{ github.token }}

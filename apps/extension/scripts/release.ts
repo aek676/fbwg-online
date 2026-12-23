@@ -8,15 +8,17 @@ $.cwd(root);
 
 const [last = ""] = (await $`git tag --list ${"v*"} --sort=-version:refname`.text()).split("\n");
 const range = last ? `${last}..HEAD` : "HEAD";
-const subjects = (await $`git log --format=%s ${range}`.text()).split("\n").filter(Boolean);
+// Only the commits that touch the extension: its folder is the current one.
+const subjects = (await $`git log --format=%s ${range} -- .`.text()).split("\n").filter(Boolean);
 if (subjects.length === 0) {
-  console.log(`Already released as ${last}`);
+  console.log(`Nothing new since ${last}`);
   process.exit();
 }
 
 const head = (await $`git rev-parse HEAD`.text()).trim();
 const version = nextVersion(last, subjects);
-const zip = `fbwg-online-${version}.zip`;
+// A fixed name, so that .../releases/latest/download/fbwg-online.zip always works.
+const zip = "fbwg-online.zip";
 await $`bun scripts/build.ts`.env({ ...process.env, VERSION: version });
 await $`rm -f ${zip} && cd dist && zip -qr ../${zip} .`;
 const notes = subjects.map((subject) => `- ${subject}`).join("\n");
