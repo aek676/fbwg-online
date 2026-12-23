@@ -17,7 +17,7 @@ export interface ObjectState {
 export interface Snapshot {
   round: number; // increases every time a level starts
   time: number; // clock of the sender, in ms
-  keys: number; // 1 left + 2 right + 4 up
+  keys: number; // what the sender presses: three bits for each character, see keys.ts
   pose: Pose; // character of the sender
   objects: ObjectState[]; // only the ones the sender owns
 }
@@ -28,6 +28,6 @@ export type GameEvent =
   | { type: "menu"; round: number }
   | { type: "ready"; round: number }
   | { type: "pause"; round: number; paused: boolean }
-  | { type: "diamond"; round: number; index: number }
-  | { type: "death"; round: number }
+  | { type: "diamond"; round: number; index: number; who: number } // who: which character
+  | { type: "death"; round: number; who: number }
   | { type: "finish"; round: number };

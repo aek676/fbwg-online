@@ -18,6 +18,9 @@ import {
 const root = path.resolve(import.meta.dirname, "../..");
 const cache = path.join(root, ".cache");
 
+/** The games leave timers when a level ends: the shine of a diamond, the sound of a platform. */
+const LATE_TIMERS = /of null \(reading '(add|level|createBufferSource)'\)$/;
+
 export interface Computer {
   page: Page;
   errors: string[];
@@ -69,8 +72,7 @@ async function open(context: BrowserContext, relay: string, options: Options) {
   page.setDefaultTimeout(8000);
   const computer: Computer = { page, errors: [] };
   page.on("pageerror", (error) => {
-    // The game animates its diamonds up to 2 s after creating them, even if the level is gone.
-    if (error.message.endsWith("reading 'add')")) return;
+    if (LATE_TIMERS.test(error.message)) return;
     computer.errors.push(error.stack ?? error.message);
   });
   const servers = { urls: [relay], iceServers: [] };

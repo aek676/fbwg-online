@@ -55,8 +55,8 @@ test("accepts every game event", () => {
     { type: "menu", round: 1 },
     { type: "ready", round: 0 },
     { type: "pause", round: 1, paused: false },
-    { type: "diamond", round: 1, index: 4 },
-    { type: "death", round: 1 },
+    { type: "diamond", round: 1, index: 4, who: 0 },
+    { type: "death", round: 1, who: 3 },
     { type: "finish", round: 1 },
   ];
   for (const event of events) expect(parseEvent(event)).toEqual(event);
@@ -75,13 +75,15 @@ test("rejects malformed events", () => {
     { type: "menu", round: Number.NaN },
     { type: "level", round: 1 },
     { type: "pause", round: 1, paused: "yes" },
-    { type: "diamond", round: 1, index: Number.POSITIVE_INFINITY },
+    { type: "diamond", round: 1, index: Number.POSITIVE_INFINITY, who: 0 },
+    { type: "diamond", round: 1, index: 4 },
+    { type: "death", round: 1, who: "fireboy" },
   ])
     expect(parseEvent(data)).toBeUndefined();
 });
 
 test("drops extra fields of events", () => {
-  expect(parseEvent({ type: "death", round: 2, extra: 1 })).toEqual({ type: "death", round: 2 });
+  expect(parseEvent({ type: "menu", round: 2, extra: 1 })).toEqual({ type: "menu", round: 2 });
 });
 
 test("6 s of silence means disconnected", () => {

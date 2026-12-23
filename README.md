@@ -7,6 +7,8 @@ Browser extension that adds online co-op to the Fireboy & Watergirl saga:
 3. [The Ice Temple](https://html5.gamedistribution.com/f3a6e1ac0a77412289cbac47658b2b68/)
 4. [The Crystal Temple](https://html5.gamedistribution.com/3790681b69584409b7f681a8e400102d/)
 5. [Elements](https://html5.gamedistribution.com/03f124074b0049f89fdace0cacf8ead5/)
+6. [Fairy Tales](https://html5.gamedistribution.com/56da8a54fe204845b34ccff750d4a60b/)
+7. [And Friends](https://html5.gamedistribution.com/d4a3629101574bc39bd8f9d1888ca58e/)
 
 Each game runs on both computers and only positions travel, directly between the
 two browsers. Your own character reacts at once, and you see your friend with
@@ -28,6 +30,10 @@ repository contains no game files: the tests download them into `.cache/`.
    with the code.
 
 The player who creates the room is Fireboy. Both can use the arrows or A/W/D.
+
+In _Fairy Tales_ both can drag the fairies: each one follows the last player who grabbed it. In
+_And Friends_ both can move the friends with G, J and Y, and choose one with the space bar: each one
+obeys a single player at a time. Online there is no reviving: after a death, the level starts again.
 
 ## Development
 

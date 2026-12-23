@@ -1,17 +1,17 @@
 import type { Pose, Snapshot } from "../net/protocol.ts";
 
-// Header: round u32, time f64, keys u8, pose. Each object: index u16, version u32, pose.
-// A pose is five f32, more than precise enough for the 0.001 units the game needs.
+// Header: round u32, time f64, keys u16, pose. Each object: index u16, version u32, pose.
+// A pose is five f32, more than precise enough for the 0.0001 units the game needs.
 const POSE_SIZE = 20;
-const HEADER_SIZE = 13 + POSE_SIZE;
+const HEADER_SIZE = 14 + POSE_SIZE;
 const OBJECT_SIZE = 6 + POSE_SIZE;
 
 export function encode({ round, time, keys, pose, objects }: Snapshot): ArrayBuffer {
   const view = new DataView(new ArrayBuffer(HEADER_SIZE + objects.length * OBJECT_SIZE));
   view.setUint32(0, round);
   view.setFloat64(4, time);
-  view.setUint8(12, keys);
-  writePose(view, 13, pose);
+  view.setUint16(12, keys);
+  writePose(view, 14, pose);
   objects.forEach((object, i) => {
     const at = HEADER_SIZE + i * OBJECT_SIZE;
     view.setUint16(at, object.index);
@@ -27,9 +27,9 @@ export function decode(data: ArrayBuffer): Snapshot | undefined {
   if (!Number.isInteger(count) || count < 0) return;
   const view = new DataView(data);
   const time = view.getFloat64(4);
-  const keys = view.getUint8(12);
-  const pose = readPose(view, 13);
-  if (!Number.isFinite(time) || keys > 7 || !pose) return;
+  const keys = view.getUint16(12);
+  const pose = readPose(view, 14);
+  if (!Number.isFinite(time) || !pose) return;
   const objects: Snapshot["objects"] = [];
   for (let i = 0; i < count; i++) {
     const at = HEADER_SIZE + i * OBJECT_SIZE;

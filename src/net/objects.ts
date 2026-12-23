@@ -1,5 +1,5 @@
-// Boxes, levers, platforms… Each one is simulated by the last player who touched it,
-// who sends its pose; the other one replays it.
+// Boxes, levers, platforms, friends… Each one is simulated by the last player who
+// touched it, who sends its pose; the other one replays it.
 
 import type { ObjectState, Pose } from "./protocol.ts";
 import { Track } from "./track.ts";
@@ -7,11 +7,16 @@ import { Track } from "./track.ts";
 /** Characters bounce a little on what they stand on, which is not letting go of it. */
 export const LET_GO = 300; // ms
 
+/** How a player holds an object. Driving a friend is stronger than touching it. */
+export const GRIP = { NONE: 0, TOUCH: 1, DRIVE: 2 } as const;
+export type Grip = (typeof GRIP)[keyof typeof GRIP];
+
 interface SharedObject {
   mine: boolean;
   version: number; // increases with every change of owner
   track: Track; // what the other player sent, while it is theirs
   touchedByThem: number; // when, in ms
+  drivenByThem: number;
 }
 
 /** Who owns each object of a level, known by its index. */
@@ -27,15 +32,22 @@ export class SharedObjects {
       version: 0,
       track: new Track(),
       touchedByThem: -Infinity,
+      drivenByThem: -Infinity,
     }));
   }
 
-  /** Call every frame with who is touching each object. `time` is in ms, of any clock. */
-  touch(index: number, byMe: boolean, byThem: boolean, time: number) {
+  isMine(index: number) {
+    return this.objects[index]?.mine ?? false;
+  }
+
+  /** Call every frame with how each player holds an object. `time` is in ms, of any clock. */
+  hold(index: number, mine: Grip, theirs: Grip, time: number) {
     const object = this.objects[index];
     if (!object) return;
-    if (byThem) object.touchedByThem = time;
-    if (object.mine || !byMe || time - object.touchedByThem < LET_GO) return;
+    if (theirs >= GRIP.TOUCH) object.touchedByThem = time;
+    if (theirs >= GRIP.DRIVE) object.drivenByThem = time;
+    const rival = mine === GRIP.DRIVE ? object.drivenByThem : object.touchedByThem;
+    if (object.mine || mine === GRIP.NONE || time - rival < LET_GO) return;
     object.mine = true;
     object.version++;
   }

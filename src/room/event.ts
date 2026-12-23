@@ -6,12 +6,11 @@ const isCount = (value: unknown): value is number =>
 /** The data comes from the network: anything malformed gives undefined. */
 export function parseEvent(data: unknown): GameEvent | undefined {
   if (typeof data !== "object" || data === null) return;
-  const { type, round, file, paused, index }: Partial<Record<string, unknown>> = { ...data };
+  const { type, round, file, paused, index, who }: Partial<Record<string, unknown>> = { ...data };
   if (!isCount(round)) return;
   switch (type) {
     case "menu":
     case "ready":
-    case "death":
     case "finish":
       return { type, round };
     case "level":
@@ -19,6 +18,8 @@ export function parseEvent(data: unknown): GameEvent | undefined {
     case "pause":
       return typeof paused === "boolean" ? { type, round, paused } : undefined;
     case "diamond":
-      return isCount(index) ? { type, round, index } : undefined;
+      return isCount(index) && isCount(who) ? { type, round, index, who } : undefined;
+    case "death":
+      return isCount(who) ? { type, round, who } : undefined;
   }
 }

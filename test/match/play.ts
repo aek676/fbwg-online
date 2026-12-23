@@ -1,5 +1,5 @@
 // Plays a real match between two simulated computers and compares both games.
-// Usage: bun play.ts <ping ms> <jitter ms> <loss %> <game> [move] [objects] [rules]
+// Usage: bun play.ts <ping ms> <jitter ms> <loss %> <game> <part...>, see PARTS
 import type { Page } from "playwright-core";
 
 import type { Vec2 } from "../../src/game/types.ts";
@@ -22,7 +22,6 @@ import {
   until,
 } from "./session.ts";
 
-const wants = (part: string) => args.length === 0 || args.includes(part);
 const near = (p: Vec2, q: Vec2 | undefined, max: number) =>
   q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < max;
 
@@ -163,6 +162,67 @@ async function testObjects() {
   check("box matches", near(worldA.box, worldB.box, 0.15), [worldA.box, worldB.box]);
 }
 
+/** Waits until something is there in both games: slow computers need a while. */
+async function reaches(
+  name: string,
+  position: () => Promise<number[]>,
+  there: (x: number) => boolean,
+) {
+  const limit = Date.now() + 10_000;
+  let at = await position();
+  while (!at.every(there) && Date.now() < limit) {
+    await Bun.sleep(100);
+    at = await position();
+  }
+  check(name, at.every(there), at);
+  return at;
+}
+
+/** A fairy follows the last player who grabbed it. */
+async function testFairies() {
+  const position = async () => {
+    const found = await both(() => helpers.level().fairies?.[0]?.ball.GetPosition().x);
+    return found.map(Number);
+  };
+  const drag = async ({ page }: Computer, distance: number) => {
+    const { x, y } = await page.evaluate(() => helpers.pointAt(0));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 10 });
+  };
+  // The x axis of the game grows to the left.
+  const [start = 0] = await position();
+  await drag(b, 100);
+  await reaches("the guest drags a fairy", position, (x) => x < start - 2);
+  await drag(a, -100); // the guest has not let go of it yet
+  await reaches("the host takes it", position, (x) => x > start - 1);
+  const dragging = await b.page.evaluate(() => helpers.level().fairies?.[0]?.dragging);
+  check("the guest drops it", dragging === "canceled");
+  await Promise.all([a.page.mouse.up(), b.page.mouse.up()]);
+}
+
+/** A friend obeys the first player who moves it, until they stop. */
+async function testFriends() {
+  const position = async () => await both(() => helpers.where(helpers.level().friends?.[0]).x);
+  // The x axis of the game grows to the left.
+  const [start] = await position();
+  await b.page.keyboard.down("j");
+  await reaches("the guest moves a friend", position, (x) => x < start - 0.5);
+  await a.page.keyboard.down("g");
+  const right = await reaches("it does not obey the host yet", position, (x) => x < start - 2);
+  await b.page.keyboard.up("j");
+  await reaches("then it does", position, (x) => x > Math.max(...right) + 1);
+  await a.page.keyboard.up("g");
+
+  const kill = () => void helpers.level().friends?.[0]?.kill();
+  await b.page.evaluate(kill);
+  await Bun.sleep(2500);
+  const [endedA, endedB] = await both(() => helpers.level().ended);
+  check("only the one who moves a friend can lose it", !endedA && !endedB);
+  await a.page.evaluate(kill);
+  await until("the death of a friend is shared", () => helpers.level().ended, 6000);
+}
+
 async function testRules() {
   await b.page.evaluate(() => {
     const { children } = helpers.game().layers.underGround;
@@ -183,8 +243,8 @@ async function testRules() {
   await b.page.keyboard.press("p");
   await until("resume is shared", () => !helpers.game().paused, 3000);
 
-  await b.page.evaluate(() => void window.fbwg?.sync.local.kill());
-  await until("death is shared", () => helpers.game().state.current === "endGame", 6000);
+  await b.page.evaluate(() => void window.fbwg?.sync.shared?.local.kill());
+  await until("death is shared", () => helpers.level().ended, 6000);
   await Bun.sleep(500);
   await b.page.evaluate(() => void helpers.level().retry());
   await until("restart is shared", playing);
@@ -224,12 +284,23 @@ async function testRules() {
   await until("both finish", finished, 10_000);
 }
 
+/** Each part, with its level if it is not the first one. */
+const PARTS: Record<string, { test(): Promise<void>; level?: string }> = {
+  move: { test: testMovement },
+  rules: { test: testRules },
+  objects: { test: testObjects }, // made for the first level of the first game
+  fairies: { test: testFairies, level: "tutorials/levels/fairies_000.json" }, // of the sixth
+  friends: { test: testFriends, level: "friends/levels/tut_fat.json" }, // of the seventh
+};
+
 await run(async () => {
   await enterRoom();
   await openMenu();
   const [first = ""] = await levelFiles();
-  await startLevel(first);
-  if (wants("move")) await testMovement();
-  if (wants("objects")) await testObjects();
-  if (wants("rules")) await testRules();
+  for (const name of args) {
+    const part = PARTS[name];
+    if (!part) throw new Error(`There is no part called ${name}`);
+    await startLevel(part.level ?? first);
+    await part.test();
+  }
 });
