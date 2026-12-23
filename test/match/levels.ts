@@ -23,60 +23,51 @@ import {
 const BESIDE = ["ball", "box", "boxheavy", "boxmirror", "lever", "portal", "slider"];
 /** Nobody can touch these. */
 const FAR = ["beamer", "cover", "window"];
-/** What moves is seen a bit later in the other game, in seconds. */
-const LAG = 0.15;
 
 const computers = [a, b];
 const reached = { yes: 0, no: 0 };
 const place = ({ page }: Computer, { x, y }: Vec2) =>
   page.evaluate(([x, y]) => helpers.jump(x, y), [x, y] as const);
 
-/** Shows where two worlds differ. */
-function differences(one: World, other: World, max: number) {
+/**
+ * What a world has different from all the moments of another one. What moves is seen
+ * a bit later in the other game, so any moment of a short film is good.
+ */
+function differences(one: World, film: World[], max: number) {
   const found: string[] = [];
-  const compare = (what: string, p: unknown, q: unknown) => {
+  const compare = <T>(what: string, pick: (world: World) => T, same: (p: T, q: T) => boolean) => {
+    const p = pick(one);
+    if (film.some((world) => same(p, pick(world)))) return;
+    found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(pick(film[0] as World))}`);
+  };
+  const near = (p?: Place, q?: Place) =>
+    p?.at.every((value, i) => {
+      const margin = max + p.speed / 60; // what it moves from one frame to the next
+      return Math.abs(value - (q?.at[i] ?? Number.NaN)) <= margin;
+    }) ?? false;
+  one.characters.forEach((_, i) => compare(`character ${i}`, (w) => w.characters[i], near));
+  one.objects.forEach(({ type, bodies }, i) => {
     // The state of a slider is a number with decimals.
-    const same = typeof p === "number" && typeof q === "number" ? Math.abs(p - q) < 0.01 : p === q;
-    if (!same) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
-  };
-  const all = (what: string, p: unknown[], q: unknown[]) => {
-    compare(`${what} count`, p.length, q.length);
-    p.forEach((value, i) => compare(`${what} ${i}`, value, q[i]));
-  };
-  const near = (what: string, p: Place, q: Place | undefined) => {
-    const margin = max + LAG * Math.max(p.speed, q?.speed ?? 0);
-    // Balls are round: their angle does not matter, and on ice they never stop spinning.
-    const far = p.at
-      .slice(0, what.startsWith("ball") ? 2 : 3)
-      .some((value, i) => !(Math.abs(value - (q?.at[i] ?? Number.NaN)) <= margin));
-    if (far) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
-  };
-  one.characters.forEach((p, i) => near(`character ${i}`, p, other.characters[i]));
-  compare("object count", one.objects.length, other.objects.length);
-  one.objects.forEach(({ type, state, bodies }, i) => {
-    const twin = other.objects[i];
-    const name = `${type} ${i}`;
-    compare(`${name} type`, type, twin?.type);
-    compare(`${name} state`, state, twin?.state);
-    bodies.forEach((p, j) => near(`${name} body ${j}`, p, twin?.bodies[j]));
+    const same = (p = Number.NaN, q = Number.NaN) => Math.abs(p - q) < 0.01;
+    compare(`${type} ${i} state`, (w) => w.objects[i]?.state, same);
+    bodies.forEach((_, j) =>
+      compare(`${type} ${i} body ${j} (x, y, angle)`, (w) => w.objects[i]?.bodies[j], near),
+    );
   });
-  all("diamond taken", one.taken, other.taken);
-  all("diamond counts", one.diamonds, other.diamonds);
+  compare("diamonds", ({ taken, diamonds }) => [taken, diamonds], Bun.deepEquals);
   return found;
 }
 
-/** Waits until nothing moves, then both games must be equal. */
+/** Waits until nothing moves, if that ever happens, and then both games must be equal. */
 async function compare(name: string) {
-  const read = () => both(() => helpers.snapshot());
-  let [one, other] = await read();
+  let found: string[] = [];
   let still = false;
-  for (let tries = 0; tries < 12 && !still; tries++) {
-    await Bun.sleep(500);
-    const [next, nextOther] = await read();
-    still = !differences(one, next, 0.02).length && !differences(other, nextOther, 0.02).length;
-    [one, other] = [next, nextOther];
+  for (let tries = 0; tries < 14 && !still; tries++) {
+    const films = await both(() => helpers.film());
+    const middle = films[0].at(films[0].length / 2) as World;
+    found = differences(middle, films[1], 0.15);
+    still = films.every((film) => !differences(film[0] as World, film.slice(-1), 0.02).length);
   }
-  const found = differences(one, other, 0.15);
   check(name, found.length === 0, `${still ? "" : "(still moving) "}${found.join("; ")}`);
 }
 

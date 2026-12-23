@@ -65,7 +65,8 @@ interface Helpers {
   approach(type: string, index: number, from: "above" | "beside", side: 1 | -1): boolean;
   /** Whether this player's character is touching one of them. */
   touches(type: string, index: number): boolean;
-  snapshot(): World;
+  /** What happens during a moment, frame by frame. */
+  film(): Promise<World[]>;
   record(): void;
   stopRecording(): Frame[];
 }
@@ -126,6 +127,19 @@ export function installHelpers() {
     }
     return half;
   };
+  const snapshot = (): World => {
+    const { pers1, pers2, objects } = helpers.level();
+    return {
+      characters: [pers1, pers2].map(({ body }) => placeOf(body.data)),
+      objects: objects.map((o) => ({
+        type: o.options.type,
+        state: o.state,
+        bodies: bodies(o).map(placeOf),
+      })),
+      taken: sync().diamonds.map((d) => d.taken),
+      diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
+    };
+  };
   let frames: Frame[] = [];
   let request = 0;
   window.helpers = {
@@ -179,18 +193,14 @@ export function installHelpers() {
         if (edge.other === part && edge.contact.IsTouching()) return true;
       return false;
     },
-    snapshot: () => {
-      const { pers1, pers2, objects } = helpers.level();
-      return {
-        characters: [pers1, pers2].map(({ body }) => placeOf(body.data)),
-        objects: objects.map((o) => ({
-          type: o.options.type,
-          state: o.state,
-          bodies: bodies(o).map(placeOf),
-        })),
-        taken: sync().diamonds.map((d) => d.taken),
-        diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
-      };
+    film: async () => {
+      const frames: World[] = [];
+      const end = performance.now() + 400;
+      while (performance.now() < end) {
+        frames.push(snapshot());
+        await new Promise(requestAnimationFrame);
+      }
+      return frames;
     },
     record: () => {
       frames = [];
