@@ -11,22 +11,28 @@ interface HasBody {
   body?: { data?: { GetPosition(): Vec2 } };
 }
 
+export interface Place {
+  at: number[]; // x, y, angle
+  speed: number;
+}
+
 /** Everything that must end up equal in both games. */
 export interface World {
-  characters: number[][];
-  objects: { type: string; state: number; bodies: number[][] }[];
+  characters: Place[];
+  objects: { type: string; state: number; bodies: Place[] }[];
   taken: boolean[];
   diamonds: number[];
 }
 
 /** What only the tests use of the physics engine. */
 interface Fixture {
-  GetBody(): Body;
+  GetBody(): SolidBody;
   GetNext(): Fixture | null;
   GetAABB(child: number): { upperBound: Vec2 };
   IsSensor(): boolean;
 }
 interface SolidBody extends Body {
+  GetType(): number;
   GetFixtureList(): Fixture | null;
   GetWorld(): {
     RayCast(
@@ -59,7 +65,8 @@ interface Helpers {
   approach(type: string, index: number, from: "above" | "beside", side: 1 | -1): boolean;
   /** Whether this player's character is touching one of them. */
   touches(type: string, index: number): boolean;
-  snapshot(): World;
+  /** What happens during a moment, frame by frame. */
+  film(): Promise<World[]>;
   record(): void;
   stopRecording(): Frame[];
 }
@@ -86,9 +93,10 @@ export function installHelpers() {
     return joint ? [joint.GetBodyA()] : [];
   };
   const solid = (body: Body) => body as SolidBody;
-  const pose = (body: Body) => {
+  const placeOf = (body: Body): Place => {
     const { x, y } = body.GetPosition();
-    return [x, y, body.GetAngle()];
+    const { x: vx, y: vy } = body.GetLinearVelocity();
+    return { at: [x, y, body.GetAngle()], speed: Math.hypot(vx, vy) };
   };
   const partsOf = (type: string) =>
     helpers
@@ -118,6 +126,19 @@ export function installHelpers() {
       half.height = Math.max(half.height, upperBound.y - y);
     }
     return half;
+  };
+  const snapshot = (): World => {
+    const { pers1, pers2, objects } = helpers.level();
+    return {
+      characters: [pers1, pers2].map(({ body }) => placeOf(body.data)),
+      objects: objects.map((o) => ({
+        type: o.options.type,
+        state: o.state,
+        bodies: bodies(o).map(placeOf),
+      })),
+      taken: sync().diamonds.map((d) => d.taken),
+      diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
+    };
   };
   let frames: Frame[] = [];
   let request = 0;
@@ -172,18 +193,14 @@ export function installHelpers() {
         if (edge.other === part && edge.contact.IsTouching()) return true;
       return false;
     },
-    snapshot: () => {
-      const { pers1, pers2, objects } = helpers.level();
-      return {
-        characters: [pers1, pers2].map(({ body }) => pose(body.data)),
-        objects: objects.map((o) => ({
-          type: o.options.type,
-          state: o.state,
-          bodies: bodies(o).map(pose),
-        })),
-        taken: sync().diamonds.map((d) => d.taken),
-        diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
-      };
+    film: async () => {
+      const frames: World[] = [];
+      const end = performance.now() + 400;
+      while (performance.now() < end) {
+        frames.push(snapshot());
+        await new Promise(requestAnimationFrame);
+      }
+      return frames;
     },
     record: () => {
       frames = [];

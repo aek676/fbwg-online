@@ -5,22 +5,18 @@ import { Sync } from "../../src/game/sync.ts";
 import type { Game, Level } from "../../src/game/types.ts";
 import type { GameEvent, Snapshot } from "../../src/net/protocol.ts";
 
-Object.assign(globalThis, {
-  box2d: { b2Vec2: class {}, b2BodyType: { b2_dynamicBody: 2 } },
-  Phaser: { Keyboard: {} },
-  requirejs: () => {},
-});
+Object.assign(globalThis, { box2d: { b2Vec2: class {} }, requirejs: () => {} });
 
 function fakeBody() {
   const position = { x: 0, y: 0 };
   const touched: object[] = [];
   return {
     touched,
+    parent: { lastTransport: 0 },
     m_force: { SetZero() {} },
     GetPosition: () => position,
     GetAngle: () => 0,
     GetLinearVelocity: () => ({ x: 0, y: 0 }),
-    GetType: () => 2,
     GetContactList: () =>
       touched.reduceRight<object | null>(
         (next, other) => ({ other, next, contact: { IsTouching: () => true } }),
@@ -34,10 +30,11 @@ function fakeBody() {
 }
 
 function fakeCharacter() {
-  const key = { isDown: false };
-  return { body: { data: fakeBody() }, cursors: { left: key, right: key, up: key }, kill() {} };
+  const [left, right, up] = [{ isDown: false }, { isDown: false }, { isDown: false }];
+  return { body: { data: fakeBody() }, cursors: { left, right, up }, kill() {} };
 }
 
+const temples = [{ levels: [{ filename: "a" }] }, { levels: [{ filename: "b" }] }];
 const box = fakeBody();
 const BOX = { body: { data: box }, options: { type: "box" } };
 
@@ -64,11 +61,10 @@ function fakeGame(isHost: boolean, objects: object[] = [BOX]) {
   };
   const game = {
     paused: false,
-    time: { elapsed: 16 },
     layers: { underGround: { children: [] } },
-    physics: { box2d: { paused: false, update() {} } },
-    input: { keyboard: { addKey: () => ({ isDown: false }) } },
-    progress: { get: () => [{ levels: [{ filename: "a" }] }] },
+    physics: { box2d: { paused: false, world: { Step(_: number) {} } } },
+    currentTemple: undefined as object | undefined,
+    progress: { get: () => temples },
     sound: { setDecodedCallback: jest.fn() },
     state,
   };
@@ -81,16 +77,17 @@ function fakeGame(isHost: boolean, objects: object[] = [BOX]) {
     disconnect() {},
   });
   /** Opens and loads a level, with the other player ready. */
-  const play = () => {
+  const play = (characters = {}) => {
     state.current = "level";
-    state.states.level = newLevel();
-    game.physics.box2d.update = () => {}; // the game installs a new one
+    state.states.level = { ...newLevel(), ...characters };
+    game.physics.box2d.world = { Step() {} };
     onScreen("level");
     (state.states.level as unknown as Level).startLevel();
     jest.advanceTimersByTime(1); // announces the level
     sync.onEvent({ type: "ready", round: sync.round });
   };
-  return { sync, game, snapshots, events, play, step: () => game.physics.box2d.update() };
+  const step = () => game.physics.box2d.world.Step(1 / 60);
+  return { sync, game, snapshots, events, play, step };
 }
 
 describe("Sync", () => {
@@ -137,6 +134,33 @@ describe("Sync", () => {
     expect(body.data.GetPosition().x).toBe(1);
   });
 
+  test("lets each portal act only on what is simulated here", () => {
+    const { sync, game, play, step } = fakeGame(true);
+    sync.onConnect();
+    play();
+    const pose = { x: 0, y: 0, angle: 0, vx: 0, vy: 0 };
+    const objects = [{ index: 0, version: 1, pose }];
+    sync.onSnapshot({ round: sync.round, time: performance.now(), keys: 0, pose, objects });
+    box.parent.lastTransport = 0;
+    step();
+    const { pers1, pers2 } = game.state.states.level;
+    expect(pers1.body.data.parent.lastTransport).toBe(0);
+    expect(pers2.body.data.parent.lastTransport).toBe(Date.now());
+    expect(box.parent.lastTransport).toBe(Date.now());
+  });
+
+  test("moves your character with the keys of both", () => {
+    const { sync, snapshots, play, step } = fakeGame(true);
+    sync.onConnect();
+    const [arrows, letters] = [fakeCharacter(), fakeCharacter()];
+    const keys = [arrows.cursors.up, letters.cursors.left];
+    play({ pers1: arrows, pers2: letters });
+    for (const key of keys) key.isDown = true;
+    step();
+    expect(snapshots.at(-1)?.keys).toBe(1 + 4);
+    expect(letters.cursors.left.isDown).toBe(false); // the other character stays still
+  });
+
   test("takes both platforms of a pulley by stepping on one", () => {
     const [left, right] = [fakeBody(), fakeBody()];
     const pulley = {
@@ -153,6 +177,28 @@ describe("Sync", () => {
     (sync.local.body.data as unknown as typeof left).touched.push(right);
     step();
     expect(snapshots.at(-1)?.objects.map(({ index }) => index)).toEqual([0, 1]);
+  });
+
+  test("takes the mirrors of a slider with it, but not the other way round", () => {
+    const device = (type: string, group: number) => ({
+      body: { data: fakeBody() },
+      options: { type, properties: { group } },
+    });
+    const [slider, mirror, other] = [
+      device("slider", 1),
+      device("infinitemirror", 1),
+      device("infinitemirror", 2),
+    ];
+    const touching = (body: object) => {
+      const { sync, snapshots, play, step } = fakeGame(false, [slider, mirror, other]);
+      sync.onConnect();
+      play();
+      (sync.local.body.data as unknown as ReturnType<typeof fakeBody>).touched.push(body);
+      step();
+      return snapshots.at(-1)?.objects.map(({ index }) => index);
+    };
+    expect(touching(slider.body.data)).toEqual([0, 1]);
+    expect(touching(mirror.body.data)).toEqual([1]);
   });
 
   test("leaves the level alone while the screen fades", () => {
@@ -196,5 +242,15 @@ describe("Sync", () => {
     game.state.fading = false;
     jest.advanceTimersByTime(500);
     expect(game.state.fade).toHaveBeenCalledTimes(1);
+  });
+
+  test("follows to the temple of the level", () => {
+    const { sync, game } = fakeGame(false);
+    sync.onConnect();
+    game.currentTemple = temples[0];
+    sync.onEvent({ type: "level", round: 1, file: "b" });
+    jest.advanceTimersByTime(100);
+    expect(game.currentTemple).toBe(temples[1]);
+    expect(game.state.fade).toHaveBeenCalledWith("level", true, false, { filename: "b" });
   });
 });

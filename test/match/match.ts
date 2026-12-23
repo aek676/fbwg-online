@@ -1,9 +1,9 @@
-// Plays an automatic match. Usage: mise run match [ping ms] [jitter ms] [loss %]
+// Plays an automatic match. Usage: mise run match [ping ms] [jitter ms] [loss %] [game]
 import path from "node:path";
 
 import { buildImage } from "./containers.ts";
 
-const [ping = "50", jitter = "5", loss = "0.25"] = process.argv.slice(2);
+const [ping = "50", jitter = "5", loss = "0.25", game = "1"] = process.argv.slice(2);
 const running = new Set<Bun.Subprocess>();
 let interrupted = false;
 // Each match removes its own containers: wait for them before leaving.
@@ -16,7 +16,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
 async function play(part: string, output: "inherit" | "pipe") {
   if (interrupted) return false;
   const script = path.join(import.meta.dirname, "play.ts");
-  const child = Bun.spawn(["bun", script, ping, jitter, loss, part], {
+  const child = Bun.spawn(["bun", script, ping, jitter, loss, game, part], {
     stdout: output,
     stderr: output,
     timeout: 120_000,
@@ -32,8 +32,10 @@ async function play(part: string, output: "inherit" | "pipe") {
 buildImage(); // so that it does not count against the time of the matches
 // "move" measures latency, so it runs alone.
 const moved = await play("move", "inherit");
+// "objects" is made for the first level of the first game.
+const parts = game === "1" ? ["objects", "rules"] : ["rules"];
 // CI runners are too small for two matches at once: the games drift apart.
-const others = process.env.CI
-  ? [await play("objects", "inherit"), await play("rules", "inherit")]
-  : await Promise.all([play("objects", "pipe"), play("rules", "pipe")]);
+const others: boolean[] = [];
+if (process.env.CI) for (const part of parts) others.push(await play(part, "inherit"));
+else others.push(...(await Promise.all(parts.map((part) => play(part, "pipe")))));
 process.exit(interrupted ? 130 : moved && others.every(Boolean) ? 0 : 1);

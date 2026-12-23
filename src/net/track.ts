@@ -7,6 +7,7 @@ export interface Sample extends Pose {
 }
 
 const MAX_GUESS = 100; // ms to extrapolate when data is missing
+const JUMP = 1; // farther than this from where its speed leads: it went through a portal
 
 /** Recent snapshots of one body. */
 export class Track {
@@ -32,6 +33,8 @@ export class Track {
     const b = this.items[next] as Sample;
     const a = this.items[next - 1];
     if (!a) return { ...b, late: 0 };
+    const dt = (b.time - a.time) / 1000;
+    if (Math.hypot(b.x - a.x - a.vx * dt, b.y - a.y - a.vy * dt) > JUMP) return { ...a, late: 0 };
     const k = (time - a.time) / (b.time - a.time);
     const mix = (from: number, to: number) => from + (to - from) * k;
     return { ...a, x: mix(a.x, b.x), y: mix(a.y, b.y), angle: mix(a.angle, b.angle), late: 0 };

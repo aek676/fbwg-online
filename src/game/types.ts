@@ -7,10 +7,10 @@ export interface Vec2 {
 
 export interface Body {
   m_force: { SetZero(): void };
+  parent?: { lastTransport?: number }; // when it last went through a portal
   GetPosition(): Vec2;
   GetAngle(): number;
   GetLinearVelocity(): Vec2;
-  GetType(): number;
   GetContactList(): ContactEdge | null;
   SetTransformXYRadians(x: number, y: number, angle: number): void;
   SetLinearVelocity(velocity: Vec2): void;
@@ -45,7 +45,7 @@ export interface Diamond {
 /** Levers, boxes, platforms... */
 export interface Device {
   body?: { data?: Body };
-  options: { type: string };
+  options: { type: string; properties?: { group?: number } };
   state: number;
   // Some devices keep their bodies elsewhere.
   joint?: { GetBodyA(): Body };
@@ -83,10 +83,11 @@ export interface Game {
   currentTemple?: Temple;
   menuMusic?: { stop(): void };
   progress?: { get(key: "temples"): Temple[] };
-  time: { elapsed: number; fps: number };
+  time: { fps: number };
   layers: { underGround: { children: Partial<Diamond>[] } };
-  physics: { box2d: { paused: boolean; update(): void } };
-  input: { keyboard: { addKey(code: number): Key } };
+  physics: {
+    box2d: { paused: boolean; world: { Step(dt: number, ...iterations: number[]): void } };
+  };
   sound: { setDecodedCallback(files: string[], callback: () => void): void };
   state: {
     current: string;
@@ -99,13 +100,7 @@ export interface Game {
 }
 
 declare global {
-  const box2d: {
-    b2Vec2: new (x: number, y: number) => Vec2;
-    b2BodyType: { b2_dynamicBody: number };
-  };
-  const Phaser: {
-    GAMES: (Game | null)[];
-    Keyboard: Record<"LEFT" | "RIGHT" | "UP" | "A" | "D" | "W", number>;
-  };
+  const box2d: { b2Vec2: new (x: number, y: number) => Vec2 };
+  const Phaser: { GAMES: (Game | null)[] };
   const requirejs: (module: string) => unknown;
 }

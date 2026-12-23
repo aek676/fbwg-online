@@ -1,16 +1,21 @@
 # FBWG Online
 
-Browser extension that adds online co-op to
-[Fireboy & Watergirl 1](https://html5.gamedistribution.com/a55c9cc9c21e4fc683c8c6857f3d0c75/).
+Browser extension that adds online co-op to the Fireboy & Watergirl saga:
 
-The game runs on both computers and only positions travel, directly between the
+1. [The Forest Temple](https://html5.gamedistribution.com/a55c9cc9c21e4fc683c8c6857f3d0c75/)
+2. [The Light Temple](https://html5.gamedistribution.com/383ad09b92c7446b9113cccc29630517/)
+3. [The Ice Temple](https://html5.gamedistribution.com/f3a6e1ac0a77412289cbac47658b2b68/)
+4. [The Crystal Temple](https://html5.gamedistribution.com/3790681b69584409b7f681a8e400102d/)
+5. [Elements](https://html5.gamedistribution.com/03f124074b0049f89fdace0cacf8ead5/)
+
+Each game runs on both computers and only positions travel, directly between the
 two browsers. Your own character reacts at once, and you see your friend with
 about 70 ms of delay on a normal home connection.
 
 The two browsers find each other with [Trystero](https://github.com/dmotz/trystero), through public
 relays that only see encrypted messages.
 
-Unofficial fan project, not affiliated with the authors of the game. This
+Unofficial fan project, not affiliated with the authors of the games. This
 repository contains no game files: the tests download them into `.cache/`.
 
 ## Play
@@ -19,7 +24,7 @@ repository contains no game files: the tests download them into `.cache/`.
    and unzip it.
 2. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the
    unzipped folder. Both players need the same version.
-3. Open the game and press Play. One player creates a room and the other joins
+3. Open the same game and press Play. One player creates a room and the other joins
    with the code.
 
 The player who creates the room is Fireboy. Both can use the arrows or A/W/D.
@@ -36,11 +41,12 @@ mise tasks                 # lists the tasks
 
 - `mise run build` builds the extension into `dist/`, ready for **Load unpacked**.
 - `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
-- `mise run match [ping] [jitter] [loss]` plays an automatic match between two simulated computers.
-- `mise run levels [forest_01...]` plays something in every level, or only in those, and compares both
-  games. All of them take several minutes.
+- `mise run match [ping] [jitter] [loss] [game]` plays an automatic match between two simulated
+  computers. Games go by their number in the saga.
+- `mise run levels <game> [forest_01...]` plays something in every level of a game, or only in those,
+  and compares both computers. A whole game takes about 15 minutes.
 - `mise run connect` tests the connection alone, without the game.
-- `mise run try [ping] [jitter] [loss]` lets you play against yourself in two windows.
+- `mise run try [ping] [jitter] [loss] [game]` lets you play against yourself in two windows.
 
 Only the last four need anything else: Linux and [Podman](https://podman.io). If you don't have it,
 `mise bootstrap packages apply` installs it on Fedora, Debian and Ubuntu. Each simulated computer is

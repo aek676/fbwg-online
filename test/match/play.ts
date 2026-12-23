@@ -1,5 +1,5 @@
 // Plays a real match between two simulated computers and compares both games.
-// Usage: bun play.ts <ping ms> <jitter ms> <loss %> [move] [objects] [rules]
+// Usage: bun play.ts <ping ms> <jitter ms> <loss %> <game> [move] [objects] [rules]
 import type { Page } from "playwright-core";
 
 import type { Vec2 } from "../../src/game/types.ts";
@@ -13,9 +13,11 @@ import {
   check,
   enterRoom,
   hold,
+  levelFiles,
   openMenu,
   playing,
   run,
+  startLevel,
   status,
   until,
 } from "./session.ts";
@@ -23,20 +25,6 @@ import {
 const wants = (part: string) => args.length === 0 || args.includes(part);
 const near = (p: Vec2, q: Vec2 | undefined, max: number) =>
   q !== undefined && Math.hypot(p.x - q.x, p.y - q.y) < max;
-
-async function startLevel() {
-  await openMenu();
-  await a.page.evaluate(() => {
-    const game = helpers.game();
-    const temple = game.progress?.get("temples")[0];
-    const level = temple?.levels[0];
-    if (!level) throw new Error("No levels");
-    game.currentTemple = temple;
-    game.state.add("level", requirejs("States/Level/Level"));
-    game.state.fade("level", true, false, level);
-  });
-  await until("both start the level", playing, 25_000);
-}
 
 /** Both move at once with the keyboard. */
 async function testMovement() {
@@ -195,16 +183,16 @@ async function testRules() {
   await b.page.keyboard.press("p");
   await until("resume is shared", () => !helpers.game().paused, 3000);
 
-  await b.page.evaluate(() => window.fbwg?.sync.local.kill());
+  await b.page.evaluate(() => void window.fbwg?.sync.local.kill());
   await until("death is shared", () => helpers.game().state.current === "endGame", 6000);
   await Bun.sleep(500);
-  await b.page.evaluate(() => helpers.level().retry());
+  await b.page.evaluate(() => void helpers.level().retry());
   await until("restart is shared", playing);
   const [roundA, roundB] = await both(() => window.fbwg?.sync.round);
   check("same round", roundA === roundB, `(${roundA}, ${roundB})`);
 
   // The guest chooses another level while the host is already restarting.
-  await a.page.evaluate(() => helpers.level().retry());
+  await a.page.evaluate(() => void helpers.level().retry());
   await Bun.sleep(300);
   await b.page.evaluate(() => {
     const other = helpers.game().progress?.get("temples")[0]?.levels[1];
@@ -238,7 +226,9 @@ async function testRules() {
 
 await run(async () => {
   await enterRoom();
-  await startLevel();
+  await openMenu();
+  const [first = ""] = await levelFiles();
+  await startLevel(first);
   if (wants("move")) await testMovement();
   if (wants("objects")) await testObjects();
   if (wants("rules")) await testRules();

@@ -5,6 +5,7 @@ import path from "node:path";
 
 import type { BrowserContext, Page, Route } from "playwright-core";
 
+import manifest from "../../static/manifest.json";
 import { startRelay } from "../room/relay.ts";
 import {
   createComputers,
@@ -16,8 +17,6 @@ import {
 
 const root = path.resolve(import.meta.dirname, "../..");
 const cache = path.join(root, ".cache");
-const GAME =
-  "https://html5.gamedistribution.com/rvvASMiM/a55c9cc9c21e4fc683c8c6857f3d0c75/index.html";
 
 export interface Computer {
   page: Page;
@@ -25,6 +24,7 @@ export interface Computer {
 }
 
 interface Options extends Network {
+  game: number; // its number in the saga
   headless: boolean;
   beforeLoad?: () => void;
 }
@@ -76,7 +76,9 @@ async function open(context: BrowserContext, relay: string, options: Options) {
   const servers = { urls: [relay], iceServers: [] };
   await page.addInitScript((s) => localStorage.setItem("fbwg-relay", s), JSON.stringify(servers));
   if (options.beforeLoad) await page.addInitScript(options.beforeLoad);
-  await page.goto(GAME);
+  const site = manifest.content_scripts[0]?.matches[options.game - 1];
+  if (!site) throw new Error(`There is no game ${options.game}`);
+  await page.goto(site.replace("*", "index.html"));
   await page.waitForFunction(() => window.Phaser?.GAMES[0]?.progress, null, { timeout: 30_000 });
   return computer;
 }

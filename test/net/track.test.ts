@@ -35,6 +35,13 @@ describe("Track", () => {
     expect(track(0, 100).at(900)).toMatchObject({ x: 2, late: 800 });
   });
 
+  test("shows nothing between both ends of a portal", () => {
+    const data = track(0, 100);
+    data.add({ ...sample(200), x: 9 });
+    expect(data.at(190)).toMatchObject({ x: 1, late: 0 });
+    expect(data.at(200)).toMatchObject({ x: 9, late: 0 });
+  });
+
   test("forgets old samples", () => {
     const times = Array.from({ length: 100 }, (_, i) => i * 10);
     expect(track(...times).at(0)?.time).toBe(100);

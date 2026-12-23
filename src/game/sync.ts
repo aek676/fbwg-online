@@ -4,21 +4,14 @@ import type { GameEvent, Pose, Snapshot } from "../net/protocol.ts";
 import { Rounds } from "../net/rounds.ts";
 import { Track } from "../net/track.ts";
 import type { Transport, TransportListener } from "../net/transport.ts";
-import type { Body, Character, Device, Diamond, Game, Key, Level, LevelData } from "./types.ts";
+import { keepFromPortals, type Part, partsOf, place, poseOf, touching } from "./bodies.ts";
+import type { Body, Character, Diamond, Game, Key, Level, LevelData } from "./types.ts";
 
 interface SharedDiamond {
   taken: boolean;
   take(character: Character): void;
 }
 
-/** A moving part of a device. The parts of one device change owner together. */
-interface Part {
-  body: Body;
-  siblings: Body[]; // all the parts of the device, this one too
-}
-
-/** These follow from the other bodies, so both copies work them out alone. */
-const DERIVED_DEVICES = ["pusher", "timedpusher", "lightpusher"];
 const SNAP_DISTANCE = 1.5;
 const STUCK_DISTANCE = 0.1;
 const STUCK_TIME = 0.3; // seconds
@@ -155,7 +148,7 @@ export class Sync implements TransportListener {
       const data = temple.levels.find((level) => level.filename === destination.file);
       if (!data) continue;
       rounds.follow();
-      game.currentTemple ??= temple;
+      game.currentTemple = temple; // the pictures of a level depend on it
       if (inLevel) this.restart(data);
       else {
         game.menuMusic?.stop();
@@ -209,8 +202,8 @@ export class Sync implements TransportListener {
     this.shared = undefined;
     if (!this.online) return;
 
-    this.setupControls();
-    const parts = level.objects.flatMap(partsOf);
+    this.setupControls(level);
+    const parts = partsOf(level);
     this.shared = { parts, owners: new SharedObjects(parts.length, this.isHost) };
     this.diamonds = this.game.layers.underGround.children
       .filter((child): child is Diamond => child.grabbed !== undefined)
@@ -218,34 +211,30 @@ export class Sync implements TransportListener {
     this.shareDeath();
     this.shareFinish(level);
 
-    // The game installs a new update in every level, so wrap each one.
-    const physics = this.game.physics.box2d;
-    const step = physics.update;
-    physics.update = () => {
-      if (physics.paused) return;
-      const dt = Math.min(0.04, this.game.time.elapsed / 1000);
-      if (dt > 0) this.beforeStep(dt);
-      step.call(physics);
-      this.afterStep();
+    const { world } = this.game.physics.box2d; // a new one in every level
+    const step = world.Step;
+    world.Step = (dt, ...iterations) => {
+      const time = this.clock.time(performance.now()); // what to show of the other player
+      if (time !== undefined && dt > 0) this.moveRemote(time, dt);
+      step.call(world, dt, ...iterations);
+      if (time !== undefined) this.placeObjects(time);
+      this.send();
     };
   }
 
   /** You can use the arrows or A/W/D, whichever character you are. */
-  private setupControls() {
-    const { keyboard } = this.game.input;
-    const anyOf = (own: Key, ...codes: number[]): Key => {
-      const keys = [own, ...codes.map((code) => keyboard.addKey(code))];
-      return {
-        get isDown() {
-          return keys.some((key) => key.isDown);
-        },
-      };
-    };
-    const { left, right, up } = this.local.cursors;
-    const { LEFT, RIGHT, UP, A, D, W } = Phaser.Keyboard;
-    this.local.cursors.left = anyOf(left, LEFT, A);
-    this.local.cursors.right = anyOf(right, RIGHT, D);
-    this.local.cursors.up = anyOf(up, UP, W);
+  private setupControls({ pers1, pers2 }: Level) {
+    const either = (one: Key, other: Key): Key => ({
+      get isDown() {
+        return one.isDown || other.isDown;
+      },
+    });
+    const [arrows, letters] = [pers1.cursors, pers2.cursors];
+    Object.assign(this.local.cursors, {
+      left: either(arrows.left, letters.left),
+      right: either(arrows.right, letters.right),
+      up: either(arrows.up, letters.up),
+    });
     this.pressRemoteKeys(0);
   }
 
@@ -308,27 +297,20 @@ export class Sync implements TransportListener {
 
   // ---- Every frame ----
 
-  private beforeStep(dt: number) {
-    const time = this.clock.time(performance.now());
-    if (time === undefined) return;
+  private moveRemote(time: number, dt: number) {
     const goal = this.track.at(time);
-    if (goal) {
-      this.pressRemoteKeys(this.online && goal.late < 300 ? goal.keys : 0);
-      this.stats.frames++;
-      if (goal.late > 0) this.stats.late++;
-      this.drive(this.remote.body.data, goal, dt);
-    }
-    const { shared } = this;
-    shared?.parts.forEach(({ body }, index) => {
-      const target = shared.owners.target(index, time);
-      if (target) place(body, target);
-    });
+    if (!goal) return;
+    this.pressRemoteKeys(this.online && goal.late < 300 ? goal.keys : 0);
+    this.stats.frames++;
+    if (goal.late > 0) this.stats.late++;
+    this.drive(this.remote.body.data, goal, dt);
   }
 
   /** Moves a body with velocity, so that it still pushes what is in its way. */
   private drive(body: Body, goal: Pose, dt: number) {
     const now = body.GetPosition();
     const [dx, dy] = [goal.x - now.x, goal.y - now.y];
+    keepFromPortals(body);
     body.m_force.SetZero();
     // While moving, being held back is normal: both may be pushing the same box.
     const resting = Math.hypot(goal.vx, goal.vy) < 0.5;
@@ -346,14 +328,23 @@ export class Sync implements TransportListener {
     }
   }
 
-  private afterStep() {
+  /** After each step, so that what this copy worked out for them is not even seen. */
+  private placeObjects(time: number) {
+    const { shared } = this;
+    shared?.parts.forEach(({ body }, index) => {
+      const target = shared.owners.target(index, time);
+      if (target) place(body, target);
+    });
+  }
+
+  private send() {
     if (!this.online) return;
     const mine = touching(this.local.body.data);
     const theirs = touching(this.remote.body.data);
     const { shared } = this;
     const time = performance.now();
-    shared?.parts.forEach(({ siblings }, index) => {
-      const touched = (bodies: Set<Body>) => siblings.some((body) => bodies.has(body));
+    shared?.parts.forEach(({ handles }, index) => {
+      const touched = (bodies: Set<Body>) => handles.some((body) => bodies.has(body));
       shared.owners.touch(index, touched(mine), touched(theirs), time);
     });
     const { left, right, up } = this.local.cursors;
@@ -365,50 +356,4 @@ export class Sync implements TransportListener {
       objects: shared?.owners.owned((index) => poseOf((shared.parts[index] as Part).body)) ?? [],
     });
   }
-}
-
-/** The parts of a device that both players have to share. */
-function partsOf(device: Device): Part[] {
-  if (DERIVED_DEVICES.includes(device.options.type)) return [];
-  const siblings = bodiesOf(device).filter(
-    (body) => body.GetType() === box2d.b2BodyType.b2_dynamicBody,
-  );
-  return siblings.map((body) => ({ body, siblings }));
-}
-
-function bodiesOf({ body, joint, platform, platform1, platform2 }: Device): Body[] {
-  if (platform1 && platform2) return [platform1.body.data, platform2.body.data]; // pulley
-  if (platform) return [platform.body.data]; // hanging platform
-  const own = body?.data ?? joint?.GetBodyA(); // a seesaw only keeps its plank in the joint
-  return own ? [own] : [];
-}
-
-function place(body: Body, goal: Pose) {
-  const now = body.GetPosition();
-  const error = Math.hypot(goal.x - now.x, goal.y - now.y) + Math.abs(goal.angle - body.GetAngle());
-  if (error < 0.005) return;
-  body.SetTransformXYRadians(goal.x, goal.y, goal.angle);
-  body.SetLinearVelocity(new box2d.b2Vec2(goal.vx, goal.vy));
-  body.SetAngularVelocity(0);
-  body.SetAwake(true);
-}
-
-function poseOf(body: Body): Pose {
-  const round = (n: number) => Math.round(n * 1000) / 1000;
-  const { x, y } = body.GetPosition();
-  const velocity = body.GetLinearVelocity();
-  return {
-    x: round(x),
-    y: round(y),
-    angle: round(body.GetAngle()),
-    vx: round(velocity.x),
-    vy: round(velocity.y),
-  };
-}
-
-function touching(body: Body): Set<Body> {
-  const bodies = new Set<Body>();
-  for (let edge = body.GetContactList(); edge; edge = edge.next)
-    if (edge.contact.IsTouching()) bodies.add(edge.other);
-  return bodies;
 }
