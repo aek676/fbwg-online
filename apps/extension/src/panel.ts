@@ -14,9 +14,9 @@ const HTML = `
     #box { background: #000b; border-radius: 8px; padding: 8px 10px }
     #setup { display: flex; gap: 6px; margin-top: 6px }
     [hidden] { display: none !important }
-    button, input { font: inherit; padding: 4px 8px; border: 0; border-radius: 4px }
+    button, input { font: inherit; color: #000; padding: 4px 8px; border: 0; border-radius: 4px }
     button { background: #e8a33d; cursor: pointer }
-    input { width: 70px; text-transform: uppercase }
+    input { width: 70px; background: #fff; text-transform: uppercase }
   </style>
   <div id="box">
     <div id="status">Play online</div>
