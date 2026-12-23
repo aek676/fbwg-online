@@ -46,6 +46,7 @@ async function computer(side: Side) {
 const open = (page: Page, isHost: boolean) =>
   page.evaluate(([c, h]) => window.player.open(c, h), [code, isHost] as const);
 const seen = (page: Page) => page.evaluate(() => window.player.seen);
+const leave = (page: Page) => page.evaluate(() => window.player.leave());
 
 async function waitFor(page: Page, status: RoomStatus) {
   await page.waitForFunction((s) => window.player.seen.status === s, status, { timeout: 20_000 });
@@ -62,6 +63,21 @@ const [a, b] = await Promise.all([computer("a"), computer("b")]);
 try {
   const [host, guest] = await Promise.all([a.tab(), b.tab()]);
   const both = (status: RoomStatus) => Promise.all([waitFor(host, status), waitFor(guest, status)]);
+
+  for (const [status, setup] of [
+    ["other-game", { game: "2", version: "1.0.0" }],
+    ["other-version", { game: "1", version: "1.0.1" }],
+  ] as const)
+    await step(`says when the other has another ${status.slice(6)}`, async () => {
+      await open(host, true);
+      const args = [code, false, setup] as const;
+      await guest.evaluate((args) => window.player.open(...args), args);
+      await both(status);
+      await leave(guest);
+      await waitFor(host, "searching");
+      await leave(host);
+      return undefined;
+    });
 
   await step("connect", async () => {
     await open(host, true);
@@ -98,9 +114,9 @@ try {
     assert.equal((await seen(host)).disconnects, 0);
     assert.equal((await seen(guest)).disconnects, 0);
     // It gets in as soon as the seat is free.
-    await guest.evaluate(() => window.player.leave());
+    await leave(guest);
     await waitFor(third, "connected");
-    await third.evaluate(() => window.player.leave());
+    await leave(third);
     await third.close();
     await open(guest, false);
     await both("connected");
@@ -112,7 +128,7 @@ try {
     ["host leaves and returns", host, guest, true],
   ] as const)
     await step(name, async () => {
-      await leaver.evaluate(() => window.player.leave());
+      await leave(leaver);
       await waitFor(stayer, "reconnecting");
       await open(leaver, isHost);
       await both("connected");

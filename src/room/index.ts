@@ -6,15 +6,16 @@ import type { GameEvent } from "../net/protocol.ts";
 import type { Transport, TransportListener } from "../net/transport.ts";
 import { parseEvent } from "./event.ts";
 import { Link } from "./link.ts";
-import { type Control, decide, isControl } from "./rules.ts";
+import { type Control, decide, parseControl, type Setup } from "./rules.ts";
 
 const APP_ID = "fbwg-online-9c41d7e2";
 const RETRY_MS = 3000;
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 
-export type RoomStatus = "searching" | "connected" | "reconnecting" | "full" | "blocked";
+export type RoomStatus =
+  "searching" | "connected" | "reconnecting" | "full" | "other-game" | "other-version" | "blocked";
 
-export interface RoomOptions {
+export interface RoomOptions extends Setup {
   code: string;
   isHost: boolean;
   listener: TransportListener;
@@ -33,7 +34,7 @@ interface Partner {
 }
 
 export function openRoom(options: RoomOptions): Transport & { leave(): Promise<void> } {
-  const { code, isHost, listener, onStatus } = options;
+  const { code, isHost, game, version, listener, onStatus } = options;
   const config = {
     appId: APP_ID,
     password: code, // encrypts what goes through the relays
@@ -44,7 +45,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
   let leaving = Promise.resolve();
   let closed = false;
   let partner: Partner | undefined;
-  let fullHost: string | undefined; // the host that turned us away
+  let refused: string | undefined; // the peer that we cannot play with, as the status says
   let status: RoomStatus | undefined;
   let hasConnected = false;
 
@@ -54,6 +55,10 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
     onStatus(next);
   };
   const reportWaiting = () => report(hasConnected ? "reconnecting" : "searching");
+  const refuse = (peerId: string, reason: RoomStatus) => {
+    refused = peerId;
+    report(reason);
+  };
 
   const connect = () => {
     if (!partner || partner.connected) return;
@@ -74,11 +79,11 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
   function join() {
     const current = joinRoom(config, code);
     room = current;
-    const control = current.makeAction<Control>("control");
+    const control = current.makeAction("control");
     const events = current.makeAction("event");
     // Sending only fails if the peer is gone, which is noticed elsewhere.
-    const tell = (message: Control, target: string) => {
-      control.send(message, { target }).catch(() => {});
+    const tell = (type: Control["type"], target: string) => {
+      control.send({ type, game, version }, { target }).catch(() => {});
     };
 
     const pair = (peerId: string) => {
@@ -91,7 +96,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
       const sendEvent = (event: GameEvent) => {
         events.send({ ...event }, { target: peerId }).catch(() => {});
       };
-      fullHost = undefined;
+      refused = undefined;
       partner = { link, connected: false, sendEvent };
     };
 
@@ -101,26 +106,38 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
     current.onPeerLeave(({ peerId }) => {
       if (room !== current) return;
       if (partner?.link.peerId === peerId) dropPartner();
-      if (fullHost === peerId) {
-        fullHost = undefined;
+      if (refused === peerId) {
+        refused = undefined;
         reportWaiting();
       }
     });
-    control.onMessage((message, { peerId }) => {
-      if (room !== current || !isControl(message)) return;
-      const move = decide(isHost, partner?.link.peerId, peerId, message);
-      if (move === "turn away") tell("full", peerId);
-      else if (move === "full") {
-        fullHost = peerId;
-        report("full");
-        // The seat may belong to a tab of ours that crashed: the host will notice soon.
-        setTimeout(() => {
-          if (room === current && !partner) tell("join", peerId);
-        }, RETRY_MS);
-      } else if (move === "accept") pair(peerId);
-      else if (move === "welcome") {
-        if (!partner) pair(peerId);
-        tell("welcome", peerId);
+    control.onMessage((data, { peerId }) => {
+      if (room !== current) return;
+      const message = parseControl(data);
+      const move = decide(isHost, { game, version }, partner?.link.peerId, peerId, message);
+      switch (move) {
+        case "welcome":
+          if (!partner) pair(peerId);
+          tell("welcome", peerId);
+          break;
+        case "turn away":
+          tell("full", peerId);
+          break;
+        case "accept":
+          pair(peerId);
+          break;
+        case "full":
+          // The seat may belong to a tab of ours that crashed: the host will notice soon.
+          setTimeout(() => {
+            if (room === current && !partner) tell("join", peerId);
+          }, RETRY_MS);
+          refuse(peerId, move);
+          break;
+        case "other-game":
+        case "other-version":
+          if (isHost) tell("welcome", peerId); // the guest will see it too
+          refuse(peerId, move);
+          break;
       }
     });
     events.onMessage((data, { peerId }) => {

@@ -17,10 +17,11 @@ const seen = {
 
 const player = {
   seen,
-  open(code: string, isHost: boolean) {
+  open(code: string, isHost: boolean, setup = { game: "1", version: "1.0.0" }) {
     transport = openRoom({
       code,
       isHost,
+      ...setup,
       onStatus: (status) => {
         seen.status = status;
       },

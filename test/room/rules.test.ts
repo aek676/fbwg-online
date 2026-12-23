@@ -2,28 +2,51 @@ import { expect, test } from "bun:test";
 
 import type { GameEvent } from "../../src/net/protocol.ts";
 import { parseEvent } from "../../src/room/event.ts";
-import { decide, isControl } from "../../src/room/rules.ts";
+import { decide, parseControl } from "../../src/room/rules.ts";
 import { Watchdog } from "../../src/room/watchdog.ts";
 
+const mine = { game: "1", version: "1.0.0" };
+const [join, welcome, full] = (["join", "welcome", "full"] as const).map((type) => ({
+  type,
+  ...mine,
+}));
+
 test("the host takes one guest, which can come back", () => {
-  expect(decide(true, undefined, "a", "join")).toBe("welcome");
-  expect(decide(true, "a", "a", "join")).toBe("welcome");
-  expect(decide(true, "a", "b", "join")).toBe("turn away");
-  expect(decide(true, undefined, "a", "welcome")).toBe("ignore");
+  expect(decide(true, mine, undefined, "a", join)).toBe("welcome");
+  expect(decide(true, mine, "a", "a", join)).toBe("welcome");
+  expect(decide(true, mine, "a", "b", join)).toBe("turn away");
+  expect(decide(true, mine, undefined, "a", welcome)).toBe("ignore");
 });
 
 test("a guest only listens to a host", () => {
-  expect(decide(false, undefined, "b", "join")).toBe("ignore");
-  expect(decide(false, undefined, "h", "welcome")).toBe("accept");
-  expect(decide(false, undefined, "h", "full")).toBe("full");
-  expect(decide(false, "h", "x", "welcome")).toBe("ignore");
-  expect(decide(false, "h", "x", "full")).toBe("ignore");
+  expect(decide(false, mine, undefined, "b", join)).toBe("ignore");
+  expect(decide(false, mine, undefined, "h", welcome)).toBe("accept");
+  expect(decide(false, mine, undefined, "h", full)).toBe("full");
+  expect(decide(false, mine, "h", "x", welcome)).toBe("ignore");
+  expect(decide(false, mine, "h", "x", full)).toBe("ignore");
 });
 
-test("knows the control messages", () => {
-  expect(isControl("join")).toBe(true);
-  expect(isControl("leave")).toBe(false);
-  expect(isControl({})).toBe(false);
+test("both need the same game and version", () => {
+  for (const [isHost, type] of [
+    [true, "join"],
+    [false, "welcome"],
+    [false, "full"],
+  ] as const) {
+    const say = (setup: object) => ({ type, ...mine, ...setup });
+    const other = (setup: object) => decide(isHost, mine, undefined, "a", say(setup));
+    expect(other({ game: "2" })).toBe("other-game");
+    expect(other({ version: "1.0.1" })).toBe("other-version");
+    expect(other({ game: "2", version: "1.0.1" })).toBe("other-game");
+  }
+});
+
+test("what it does not understand comes from another version", () => {
+  expect(parseControl(join)).toEqual(join);
+  expect(parseControl({ ...join, extra: 1 })).toEqual(join);
+  for (const data of [null, "join", {}, { type: "leave", ...mine }, { type: "join", game: "1" }])
+    expect(parseControl(data)).toBeUndefined();
+  expect(decide(true, mine, undefined, "a", undefined)).toBe("other-version");
+  expect(decide(true, mine, "a", "b", undefined)).toBe("ignore");
 });
 
 test("accepts every game event", () => {

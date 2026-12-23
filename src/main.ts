@@ -5,6 +5,7 @@ import { type Panel, showPanel } from "./panel.ts";
 import { newCode, openRoom, type RoomStatus } from "./room/index.ts";
 
 declare global {
+  const VERSION: string; // see build.ts
   interface Window {
     fbwg?: { sync: Sync; room: Transport }; // for the match test
   }
@@ -15,6 +16,8 @@ const STATUS: Record<RoomStatus, string> = {
   connected: "conectado",
   reconnecting: "conexión perdida, reconectando…",
   full: "la sala está llena",
+  "other-game": "tu amigo tiene abierto otro juego",
+  "other-version": "tu amigo tiene otra versión de la extensión",
   blocked: "vuestras redes no permiten la conexión directa",
 };
 
@@ -26,6 +29,8 @@ function play(panel: Panel, isHost: boolean, code: string) {
   const room = openRoom({
     code,
     isHost,
+    game: location.pathname.split("/")[2] ?? "", // …/rvvASMiM/<game>/index.html
+    version: VERSION,
     listener: {
       onConnect: () => sync.onConnect(),
       onDisconnect: () => sync.onDisconnect(),
