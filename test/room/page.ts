@@ -17,7 +17,7 @@ const seen = {
 
 const player = {
   seen,
-  open(code: string, isHost: boolean, setup = { game: "1", version: "1.0.0" }) {
+  open(code: string, isHost: boolean, setup = { game: "1", protocol: 2 }) {
     transport = openRoom({
       code,
       isHost,

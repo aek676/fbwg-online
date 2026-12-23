@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import type { Pose, Snapshot } from "../../src/net/protocol.ts";
+import { type Pose, PROTOCOL, type Snapshot } from "../../src/net/protocol.ts";
 import { decode, encode } from "../../src/room/codec.ts";
 
 const pose: Pose = { x: 12.345, y: -0.001, angle: 100.5, vx: -9.999, vy: 0 };
@@ -36,4 +36,14 @@ test("rejects numbers that are not finite", () => {
     const objects = [{ index: 0, version: 0, pose: broken }];
     expect(decode(encode({ ...snapshot, objects }))).toBeUndefined();
   }
+});
+
+test("a change of the format needs another PROTOCOL", () => {
+  const bytes = new Uint8Array(encode(snapshot)).toHex();
+  expect({ PROTOCOL, bytes }).toMatchInlineSnapshot(`
+    {
+      "PROTOCOL": 1,
+      "bytes": "0000000340fe240c9fbe76c944454145851fba83126f42c90000c11ffbe7000000000007000111704145851fba83126f42c90000c11ffbe700000000",
+    }
+  `);
 });

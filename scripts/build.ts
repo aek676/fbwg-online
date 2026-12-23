@@ -12,6 +12,5 @@ await Bun.build({
   entrypoints: [`${root}/src/main.ts`],
   outdir: `${root}/dist`,
   format: "iife",
-  define: { VERSION: JSON.stringify(version) },
 });
 await Bun.write(`${root}/dist/manifest.json`, JSON.stringify({ ...manifest, version }, null, 2));

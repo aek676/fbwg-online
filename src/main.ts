@@ -1,12 +1,12 @@
 import "./amd-guard.ts"; // must run before the game loads
 import { ignoreDestroyedMasks } from "./game/masks.ts";
 import { Sync } from "./game/sync.ts";
+import { PROTOCOL } from "./net/protocol.ts";
 import type { Transport } from "./net/transport.ts";
 import { type Panel, showPanel } from "./panel.ts";
 import { newCode, openRoom, type RoomStatus } from "./room/index.ts";
 
 declare global {
-  const VERSION: string; // see build.ts
   interface Window {
     fbwg?: { sync: Sync; room: Transport }; // for the match test
   }
@@ -19,7 +19,8 @@ const STATUS: Record<RoomStatus, string> = {
   retrying: "could not connect, trying again…",
   full: "the room is full",
   "other-game": "your friend has another game open",
-  "other-version": "your friend has another version of the extension",
+  outdated: "update the extension to play with your friend",
+  "friend-outdated": "your friend has to update the extension",
   blocked: "your networks do not allow a direct connection",
 };
 
@@ -33,7 +34,7 @@ function play(panel: Panel, isHost: boolean, code: string) {
     code,
     isHost,
     game: location.pathname.split("/")[2] ?? "", // …/rvvASMiM/<game>/index.html
-    version: VERSION,
+    protocol: PROTOCOL,
     listener: {
       onConnect: () => sync.onConnect(),
       onDisconnect: () => sync.onDisconnect(),

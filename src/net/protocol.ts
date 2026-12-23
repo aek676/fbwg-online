@@ -1,3 +1,10 @@
+/**
+ * Players can have different versions of the extension, but not of this. To be increased with
+ * any change that makes the new version unable to play with the old one: what they send each
+ * other, or what they do with it.
+ */
+export const PROTOCOL = 1;
+
 /** Position, angle and speed of a body, in Box2D units. */
 export interface Pose {
   x: number;

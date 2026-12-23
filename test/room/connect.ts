@@ -72,15 +72,16 @@ try {
   const [host, guest] = await Promise.all([a.tab(), b.tab()]);
   const both = (status: RoomStatus) => Promise.all([waitFor(host, status), waitFor(guest, status)]);
 
-  for (const [status, setup] of [
-    ["other-game", { game: "2", version: "1.0.0" }],
-    ["other-version", { game: "1", version: "1.0.1" }],
+  for (const [name, setup, hostStatus, guestStatus] of [
+    ["another game", { game: "2", protocol: 2 }, "other-game", "other-game"],
+    ["an old protocol", { game: "1", protocol: 1 }, "friend-outdated", "outdated"],
+    ["a new protocol", { game: "1", protocol: 3 }, "outdated", "friend-outdated"],
   ] as const)
-    await step(`says when the other has another ${status.slice(6)}`, async () => {
+    await step(`says when the other has ${name}`, async () => {
       await open(host, true);
       const args = [code, false, setup] as const;
       await guest.evaluate((args) => window.player.open(...args), args);
-      await both(status);
+      await Promise.all([waitFor(host, hostStatus), waitFor(guest, guestStatus)]);
       await leave(guest);
       await waitFor(host, "searching");
       await leave(host);
