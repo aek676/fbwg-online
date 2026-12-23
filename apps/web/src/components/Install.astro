@@ -1,29 +1,68 @@
 ---
+import type { ImageMetadata } from "astro";
 import chromeImage from "../assets/chrome.webp";
+import edgeImage from "../assets/edge.webp";
 import firefoxImage from "../assets/firefox.webp";
 import { download } from "../data/links.ts";
 import Downloads from "./Downloads.astro";
 import Picture, { type Mark } from "./Picture.astro";
 import Window from "./Window.astro";
 
-const browsers = [
-  {
-    id: "chrome",
-    name: "Chrome, Edge, Brave",
-    address: "chrome://extensions",
-    steps: [
-      "Turn on <b>Developer mode</b>, the switch at the top right: it has to be blue. The name sounds technical, but it only lets you add extensions from outside the store, like this one. Leave it on.",
-      "Press <b>Load unpacked</b>. In the window that opens, go to <b>Downloads</b>, click once on the yellow folder <b>fbwg-online</b> and press <b>Select Folder</b>.",
-    ],
-    result:
-      "Do not delete the folder, because the browser needs it. To take the extension out, press its button <b>Remove</b>.",
+interface Browser {
+  id: string;
+  name: string;
+  address: string;
+  steps: string[];
+  result: string;
+  picture: { image: ImageMetadata; alt: string; marks: Mark[] };
+}
+
+const loadUnpacked =
+  "Press <b>Load unpacked</b>. In the window that opens, go to <b>Downloads</b>, click once on the yellow folder <b>fbwg-online</b> and press <b>Select Folder</b>.";
+
+const developerMode = (place: string) =>
+  `Turn on <b>Developer mode</b>, the switch at the ${place}: it has to be blue. The name sounds technical, but it only lets you add extensions from outside the store, like this one. Leave it on.`;
+
+const keepFolder =
+  "Do not delete the folder, because the browser needs it. To take the extension out, press its button <b>Remove</b>.";
+
+const chrome: Browser = {
+  id: "chrome",
+  name: "Chrome",
+  address: "chrome://extensions",
+  steps: [developerMode("top right"), loadUnpacked],
+  result: keepFolder,
+  picture: {
     image: chromeImage,
     alt: "The page of extensions of Chrome, with Developer mode at the top right, Load unpacked at the top left and FBWG Online in the list",
     marks: [
       { box: [69.4, 3, 29, 10.9], step: 5 },
       { box: [4.8, 20, 24.5, 10.9], step: 6 },
-    ] satisfies Mark[],
+    ],
   },
+};
+
+const browsers: Browser[] = [
+  chrome,
+  {
+    id: "edge",
+    name: "Edge",
+    address: "edge://extensions",
+    steps: [
+      `${developerMode("bottom left")} If you do not see it, press first the three lines at the top left.`,
+      loadUnpacked,
+    ],
+    result: keepFolder,
+    picture: {
+      image: edgeImage,
+      alt: "The page of extensions of Edge, with Developer mode at the bottom left, Load unpacked at the top right and FBWG Online in the list",
+      marks: [
+        { box: [1.7, 81.5, 26.2, 9], step: 5 },
+        { box: [82.5, 26.5, 14, 7.5], step: 6 },
+      ],
+    },
+  },
+  { ...chrome, id: "brave", name: "Brave", address: "brave://extensions" },
   {
     id: "firefox",
     name: "Firefox",
@@ -34,9 +73,11 @@ const browsers = [
     ],
     result:
       "Firefox forgets it when you close it, because Mozilla has not signed it yet: next time, repeat from step 3.",
-    image: firefoxImage,
-    alt: "The page This Firefox, with the button Load Temporary Add-on on the right",
-    marks: [{ box: [44.7, 65.3, 48.7, 14.2], step: 5 }] satisfies Mark[],
+    picture: {
+      image: firefoxImage,
+      alt: "The page This Firefox, with the button Load Temporary Add-on on the right",
+      marks: [{ box: [44.7, 65.3, 48.7, 14.2], step: 5 }],
+    },
   },
 ];
 ---
@@ -52,7 +93,7 @@ const browsers = [
     }
   </div>
   {
-    browsers.map(({ id, name, address, steps, result, image, alt, marks }) => (
+    browsers.map(({ id, name, address, steps, result, picture }) => (
       <div class="browser" id={`install-${id}`}>
         <h4>{name}</h4>
         <div>
@@ -104,7 +145,7 @@ const browsers = [
           </p>
           <Downloads />
           <Window title={address}>
-            <Picture image={image} alt={alt} marks={marks} />
+            <Picture {...picture} />
           </Window>
         </div>
       </div>
@@ -144,7 +185,14 @@ const browsers = [
     };
   }
   document.querySelector<HTMLElement>("#install [role=tablist]")!.hidden = false;
-  select(tabs[navigator.userAgent.includes("Firefox/") ? 1 : 0]!);
+
+  // Brave says that it is Chrome, but it has its own property. Any other browser gets Chrome's steps.
+  const detect = () => {
+    if (navigator.userAgent.includes("Firefox/")) return "firefox";
+    if (navigator.userAgent.includes("Edg/")) return "edge";
+    return "brave" in navigator ? "brave" : "chrome";
+  };
+  select(document.querySelector<HTMLButtonElement>(`#tab-${detect()}`)!);
 
   // The clipboard only exists on secure pages.
   if (navigator.clipboard)
