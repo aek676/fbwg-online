@@ -37,18 +37,23 @@ jobs:
       fail-fast: false
       matrix:
         game: [1, 6, 7] # to share devices, fairies and friends
+        browsers: ["chromium,chromium", "firefox,chromium"]
+        include:
+          - { game: 1, browsers: "firefox,firefox" }
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: bun install --frozen-lockfile
-      # The game files. The image of the computers is built every time: caching it saves little.
+      # The game files and the Firefox of the tests. The image of the computers is built every time: caching it saves little.
       - uses: actions/cache@v6
         with:
           path: .cache
-          key: game-${{ matrix.game }}-${{ hashFiles('test/match/computers.ts') }}
+          key: game-${{ matrix.game }}-${{ matrix.browsers }}-${{ hashFiles('test/match/computers.ts', 'bun.lock') }}
       # The containers have no privileges to load it, and need it to delay their packets.
       - run: sudo modprobe sch_netem
       - run: mise run match 50 5 0.25 ${{ matrix.game }}
+        env:
+          BROWSERS: ${{ matrix.browsers }}
 
   # Every merge into main becomes a version, with the extension as a zip.
   release:
@@ -66,5 +71,24 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: bun install --frozen-lockfile
       - run: mise run release
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Firefox only keeps extensions signed by Mozilla. Skipped until the repository has the keys.
+  firefox:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+      WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: bun install --frozen-lockfile
+      - if: env.WEB_EXT_API_KEY != ''
+        run: mise run sign
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,6 +1,10 @@
 [tools]
 bun = "1.5.0"
 
+# The Firefox of the tests.
+[env]
+PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/browsers"
+
 # Runs the simulated computers of match, levels, connect and try. It is a system package, so
 # `mise install` leaves it out: `mise bootstrap packages apply` installs it.
 [bootstrap.packages]
@@ -11,6 +15,8 @@ bun = "1.5.0"
 build = { run = "bun scripts/build.ts", description = "Build the extension into dist/" }
 fix = { run = ["bun lint --fix", "bun fmt"], description = "Repair lint problems and format" }
 release = { run = "bun scripts/release.ts", description = "Publish a new version (only GitHub Actions does this): [--dry-run]" }
+
+sign = { run = "bun scripts/sign.ts", description = "Add the signed Firefox file to the latest version (only GitHub Actions does this)" }
 
 [tasks.check]
 description = "Check types, lint, format and unit tests"

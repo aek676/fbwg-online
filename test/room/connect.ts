@@ -1,19 +1,27 @@
 // Connects real browsers on the two simulated computers.
 // Usage: bun test/room/connect.ts <ping ms> <jitter ms> <loss %>
+// BROWSERS=firefox,chromium chooses the browsers.
 import assert from "node:assert/strict";
 import path from "node:path";
 
 import type { Page } from "playwright-core";
 
 import { newCode, type RoomStatus } from "../../src/room/index.ts";
-import { createComputers, HOST, type Side } from "../match/containers.ts";
+import {
+  type Browser,
+  chosenBrowsers,
+  createComputers,
+  HOST,
+  type Side,
+} from "../match/containers.ts";
 import { startRelay } from "./relay.ts";
 
 const PAGE_URL = "https://fbwg.test/";
 const SECONDS = 10;
 
 const started = performance.now();
-const [ping, jitter, loss] = process.argv.slice(2).map(Number);
+const [ping, jitter, loss] = process.argv.slice(2, 5).map(Number);
+const [browserA, browserB] = chosenBrowsers();
 assert(ping !== undefined && jitter !== undefined && loss !== undefined, "missing arguments");
 const computers = createComputers({ ping, jitter, loss, window: false, mounts: [] });
 const relay = startRelay(computers.certificate());
@@ -22,8 +30,8 @@ const script = await bundle.outputs[0]?.text();
 const code = newCode();
 const errors: string[] = [];
 
-async function computer(side: Side) {
-  const context = await computers.launch(side, {});
+async function computer(side: Side, browser: Browser) {
+  const context = await computers.launch(side, browser, {});
   await context.route(`${PAGE_URL}**`, (route) =>
     route.request().url() === PAGE_URL
       ? route.fulfill({ contentType: "text/html", body: '<script src="page.js"></script>' })
@@ -59,7 +67,7 @@ async function step(name: string, run: () => Promise<string | undefined>) {
   console.log(`ok ${name} (${seconds} s)${detail ? `: ${detail}` : ""}`);
 }
 
-const [a, b] = await Promise.all([computer("a"), computer("b")]);
+const [a, b] = await Promise.all([computer("a", browserA), computer("b", browserB)]);
 try {
   const [host, guest] = await Promise.all([a.tab(), b.tab()]);
   const both = (status: RoomStatus) => Promise.all([waitFor(host, status), waitFor(guest, status)]);

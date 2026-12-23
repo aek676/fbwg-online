@@ -8,18 +8,21 @@ import type { BrowserContext, Page, Route } from "playwright-core";
 import manifest from "../../static/manifest.json";
 import { startRelay } from "../room/relay.ts";
 import {
+  type Browser,
   createComputers,
   HOST,
   type LaunchOptions,
   type Network,
   type Side,
 } from "./containers.ts";
+import { addExtension } from "./firefox.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const cache = path.join(root, ".cache");
 
 /** The games leave timers when a level ends: the shine of a diamond, the sound of a platform. */
-const LATE_TIMERS = /of null \(reading '(add|level|createBufferSource)'\)$/;
+const LATE_TIMERS =
+  /of null \(reading '(add|level|createBufferSource)'\)$|property "(add|level|createBufferSource)", .+ is null$/;
 
 export interface Computer {
   page: Page;
@@ -28,6 +31,7 @@ export interface Computer {
 
 interface Options extends Network {
   game: number; // its number in the saga
+  browsers: [Browser, Browser];
   headless: boolean;
   beforeLoad?: () => void;
 }
@@ -37,11 +41,19 @@ export async function twoComputers(options: Options) {
   const { headless, ping, jitter, loss } = options;
   const computers = createComputers({ ping, jitter, loss, window: !headless, mounts: [extension] });
   const relay = startRelay(computers.certificate()); // puts both players in touch
-  const start = async (side: Side) => {
-    const context = await computers.launch(side, browserOptions(extension, headless));
+  const start = async (side: Side, browser: Browser) => {
+    const context = await computers.launch(
+      side,
+      browser,
+      browserOptions(extension, headless, browser),
+    );
+    if (browser === "firefox") await addExtension(computers.debugSocket(side), extension);
     return open(context, `wss://${HOST}:${relay.port}`, options);
   };
-  const [a, b] = await Promise.all([start("a"), start("b")]);
+  const [a, b] = await Promise.all([
+    start("a", options.browsers[0]),
+    start("b", options.browsers[1]),
+  ]);
   const close = async () => {
     await Promise.all([a, b].map(({ page }) => page.context().close()));
     relay.stop(true);
@@ -50,10 +62,11 @@ export async function twoComputers(options: Options) {
   return { a, b, close };
 }
 
-function browserOptions(extension: string, headless: boolean): LaunchOptions {
+function browserOptions(extension: string, headless: boolean, browser: Browser): LaunchOptions {
+  const common = { headless, viewport: headless ? { width: 800, height: 500 } : null };
+  if (browser === "firefox") return common;
   return {
-    headless,
-    viewport: headless ? { width: 800, height: 500 } : null,
+    ...common,
     ignoreDefaultArgs: ["--disable-extensions"],
     args: [
       `--disable-extensions-except=${extension}`,
