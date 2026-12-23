@@ -1,4 +1,5 @@
 import "./amd-guard.ts"; // must run before the game loads
+import { ignoreDestroyedMasks } from "./game/masks.ts";
 import { Sync } from "./game/sync.ts";
 import type { Transport } from "./net/transport.ts";
 import { type Panel, showPanel } from "./panel.ts";
@@ -26,6 +27,7 @@ function play(panel: Panel, isHost: boolean, code: string) {
   const game = "Phaser" in window ? Phaser.GAMES.find(Boolean) : undefined;
   if (!game?.progress) return panel.status("Wait until the game loads");
   panel.hideSetup();
+  ignoreDestroyedMasks(PIXI.CanvasMaskManager.prototype);
   const show = (text: string) => panel.status(`Room ${code} · ${text}`);
   const room = openRoom({
     code,
