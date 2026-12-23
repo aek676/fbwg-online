@@ -5,7 +5,7 @@ import { parseEvent } from "../../src/room/event.ts";
 import { decide, parseControl } from "../../src/room/rules.ts";
 import { Watchdog } from "../../src/room/watchdog.ts";
 
-const mine = { game: "1", version: "1.0.0" };
+const mine = { game: "1", protocol: 2 };
 const [join, welcome, full] = (["join", "welcome", "full"] as const).map((type) => ({
   type,
   ...mine,
@@ -26,7 +26,7 @@ test("a guest only listens to a host", () => {
   expect(decide(false, mine, "h", "x", full)).toBe("ignore");
 });
 
-test("both need the same game and version", () => {
+test("both need the same game and protocol", () => {
   for (const [isHost, type] of [
     [true, "join"],
     [false, "welcome"],
@@ -35,17 +35,19 @@ test("both need the same game and version", () => {
     const say = (setup: object) => ({ type, ...mine, ...setup });
     const other = (setup: object) => decide(isHost, mine, undefined, "a", say(setup));
     expect(other({ game: "2" })).toBe("other-game");
-    expect(other({ version: "1.0.1" })).toBe("other-version");
-    expect(other({ game: "2", version: "1.0.1" })).toBe("other-game");
+    expect(other({ protocol: 3 })).toBe("outdated");
+    expect(other({ protocol: 1 })).toBe("friend-outdated");
+    expect(other({ game: "2", protocol: 1 })).toBe("other-game");
   }
 });
 
-test("what it does not understand comes from another version", () => {
+test("what it does not understand comes from an old version", () => {
   expect(parseControl(join)).toEqual(join);
   expect(parseControl({ ...join, extra: 1 })).toEqual(join);
-  for (const data of [null, "join", {}, { type: "leave", ...mine }, { type: "join", game: "1" }])
+  const from063 = { type: "join", game: "1", version: "0.6.3" };
+  for (const data of [null, "join", {}, { ...join, type: "leave" }, from063])
     expect(parseControl(data)).toBeUndefined();
-  expect(decide(true, mine, undefined, "a", undefined)).toBe("other-version");
+  expect(decide(true, mine, undefined, "a", undefined)).toBe("friend-outdated");
   expect(decide(true, mine, "a", "b", undefined)).toBe("ignore");
 });
 

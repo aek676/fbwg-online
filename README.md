@@ -24,7 +24,8 @@ repository contains no game files: the tests download them into `.cache/`.
 
 1. Download the `.zip` of the [latest version](https://github.com/aek676/fbwg-online/releases/latest)
    and unzip it.
-2. Install it. Both players need the same version, but each can use a different browser.
+2. Install it. Each player can use a different browser. If the versions are too different to play
+   together, the panel says who has to update.
    - **Chrome, Edge, Brave…**: open `chrome://extensions`, turn on Developer mode, choose **Load
      unpacked** and select the unzipped folder.
    - **Firefox** (140 or later): open `about:debugging#/runtime/this-firefox`, choose **Load
@@ -65,6 +66,9 @@ Only those four need anything else: Linux and [Podman](https://podman.io). If yo
 `mise bootstrap packages apply` installs it on Fedora, Debian and Ubuntu. Each simulated computer is
 a container, built the first time from `test/match/Containerfile`. `try` shows its windows on your
 Wayland session.
+
+Players with different versions can play together if they share the number `PROTOCOL` of
+`src/net/protocol.ts`, which has to increase with every change that breaks that.
 
 Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
 the rest raise the patch number. If the repository has the secrets `WEB_EXT_API_KEY` and

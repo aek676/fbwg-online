@@ -21,7 +21,8 @@ export type RoomStatus =
   | "retrying"
   | "full"
   | "other-game"
-  | "other-version"
+  | "outdated"
+  | "friend-outdated"
   | "blocked";
 
 export interface RoomOptions extends Setup {
@@ -43,7 +44,7 @@ interface Partner {
 }
 
 export function openRoom(options: RoomOptions): Transport & { leave(): Promise<void> } {
-  const { code, isHost, game, version, listener, onStatus } = options;
+  const { code, isHost, game, protocol, listener, onStatus } = options;
   const config = {
     appId: APP_ID,
     password: code, // encrypts what goes through the relays
@@ -94,7 +95,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
     const events = current.makeAction("event");
     // Sending only fails if the peer is gone, which is noticed elsewhere.
     const tell = (type: Control["type"], target: string) => {
-      control.send({ type, game, version }, { target }).catch(() => {});
+      control.send({ type, game, protocol }, { target }).catch(() => {});
     };
 
     const pair = (peerId: string) => {
@@ -125,7 +126,7 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
     control.onMessage((data, { peerId }) => {
       if (room !== current) return;
       const message = parseControl(data);
-      const move = decide(isHost, { game, version }, partner?.link.peerId, peerId, message);
+      const move = decide(isHost, { game, protocol }, partner?.link.peerId, peerId, message);
       switch (move) {
         case "welcome":
           if (!partner) pair(peerId);
@@ -145,7 +146,8 @@ export function openRoom(options: RoomOptions): Transport & { leave(): Promise<v
           refuse(peerId, move);
           break;
         case "other-game":
-        case "other-version":
+        case "outdated":
+        case "friend-outdated":
           if (isHost) tell("welcome", peerId); // the guest will see it too
           refuse(peerId, move);
           break;
