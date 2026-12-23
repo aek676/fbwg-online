@@ -183,16 +183,16 @@ async function testRules() {
   await b.page.keyboard.press("p");
   await until("resume is shared", () => !helpers.game().paused, 3000);
 
-  await b.page.evaluate(() => window.fbwg?.sync.local.kill());
+  await b.page.evaluate(() => void window.fbwg?.sync.local.kill());
   await until("death is shared", () => helpers.game().state.current === "endGame", 6000);
   await Bun.sleep(500);
-  await b.page.evaluate(() => helpers.level().retry());
+  await b.page.evaluate(() => void helpers.level().retry());
   await until("restart is shared", playing);
   const [roundA, roundB] = await both(() => window.fbwg?.sync.round);
   check("same round", roundA === roundB, `(${roundA}, ${roundB})`);
 
   // The guest chooses another level while the host is already restarting.
-  await a.page.evaluate(() => helpers.level().retry());
+  await a.page.evaluate(() => void helpers.level().retry());
   await Bun.sleep(300);
   await b.page.evaluate(() => {
     const other = helpers.game().progress?.get("temples")[0]?.levels[1];
