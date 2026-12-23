@@ -2,7 +2,7 @@
   "name": "fbwg-online",
   "private": true,
   "type": "module",
-  "description": "Online co-op for Fireboy & Watergirl 1, directly between two browsers",
+  "description": "Online co-op for the Fireboy & Watergirl saga, directly between two browsers",
   "license": "MIT",
   "dependencies": {
     "trystero": "^0.27.0"
