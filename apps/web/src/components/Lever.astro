@@ -1,0 +1,26 @@
+<!-- The lever of a question: it moves to the other side when it opens. -->
+<svg viewBox="-20 -34 40 40" aria-hidden="true">
+  <g class="stick">
+    <path stroke="#0b0a04" stroke-width="9" d="M0-4V-22"></path>
+    <path stroke="#ffcb1f" stroke-width="4.5" d="M0-4V-22"></path>
+    <circle cy="-24" r="6" fill="#ffcb1f" stroke="#0b0a04" stroke-width="2.5"></circle>
+  </g>
+  <path fill="#e0a106" stroke="#0b0a04" stroke-width="2.5" d="M-16 4-11-7H11L16 4Z"></path>
+</svg>
+
+<style>
+  svg {
+    flex: none;
+    width: 2.4rem;
+    overflow: visible;
+  }
+
+  .stick {
+    transform: rotate(-38deg);
+    transition: transform 0.25s;
+  }
+
+  :global([open]) .stick {
+    transform: rotate(38deg);
+  }
+</style>

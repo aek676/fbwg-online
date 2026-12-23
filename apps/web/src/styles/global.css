@@ -1,0 +1,205 @@
+/* The look of a level: dark brick walls, lighter stone to walk on, thick ink outlines and gold. */
+:root {
+  --ink: #0b0a04;
+  --wall: #2b2a12;
+  --stone: #766a36;
+  --gold: #ffcb1f;
+  --text: #f6efd8;
+  --muted: #cfc49c;
+  /* Fire is the host (Fireboy), water the guest (Watergirl). */
+  --fire: #ff6a3d;
+  --water: #4fcbff;
+  --goo: #3ddc1a;
+  --heading: "Cinzel Variable", serif;
+  --bricks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48'%3E%3Cpath d='M0 1h96M0 25h96M24 1v24M72 25v24' stroke='%23000' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath d='M0 3h96M0 27h96' stroke='%23fff' stroke-opacity='.035' stroke-width='2'/%3E%3C/svg%3E");
+  --gutter: clamp(1rem, 4vw, 2rem);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bricks) var(--wall);
+  color: var(--text);
+  font:
+    1.25rem/1.5 "Alegreya Variable",
+    serif;
+  /* Without this, 111 looks like III. */
+  font-variant-numeric: lining-nums;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--heading);
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--gold);
+}
+
+/* The letters of the game: gold with an ink outline. */
+h1,
+h2,
+h3,
+.inked {
+  text-shadow:
+    0.05em 0 var(--ink),
+    -0.05em 0 var(--ink),
+    0 -0.05em var(--ink),
+    0.04em 0.04em var(--ink),
+    -0.04em 0.04em var(--ink),
+    0.04em -0.04em var(--ink),
+    -0.04em -0.04em var(--ink),
+    0 0.1em var(--ink);
+}
+
+h1 {
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 3.75rem);
+}
+
+h2 {
+  font-size: clamp(1.7rem, 1.3rem + 1.8vw, 2.6rem);
+  margin: 0 0 1.5rem;
+}
+
+h3 {
+  font-size: 1.6rem;
+  margin: 0 0 0.5rem;
+}
+
+p,
+li {
+  max-width: 62ch;
+}
+
+a {
+  color: var(--gold);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+code,
+kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8em;
+  background: var(--ink);
+  border: 1px solid var(--stone);
+  border-radius: 4px;
+  padding: 0.1em 0.4em;
+  overflow-wrap: anywhere;
+}
+
+.wrap {
+  width: min(100%, 68rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+section.wrap {
+  padding-block: clamp(2.5rem, 5vw, 3.5rem);
+}
+
+/* A wall of light stone around a dark room. */
+.room {
+  border: 12px solid transparent;
+  border-radius: 6px;
+  background:
+    linear-gradient(#17160a, #17160a) padding-box,
+    var(--bricks) border-box,
+    linear-gradient(var(--stone), var(--stone)) border-box;
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    0 0 0 3px var(--ink);
+}
+
+.button {
+  display: inline-block;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: linear-gradient(#ffe27a, var(--gold) 45%, #e0a106);
+  color: var(--ink);
+  font: 800 1.15rem var(--heading);
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0.7rem 1.4rem;
+  /* It sinks when pressed, like the buttons on the floor of the game. */
+  box-shadow:
+    0 6px 0 #8a6200,
+    0 6px 0 3px var(--ink);
+  margin-bottom: 9px;
+}
+
+.button:hover {
+  filter: brightness(1.1);
+}
+
+.button:active {
+  translate: 0 5px;
+  box-shadow:
+    0 1px 0 #8a6200,
+    0 1px 0 3px var(--ink);
+}
+
+.fire {
+  color: var(--fire);
+}
+
+.water {
+  color: var(--water);
+}
+
+.skip {
+  position: absolute;
+  left: -999rem;
+}
+
+.skip:focus {
+  left: var(--gutter);
+  top: 0.5rem;
+  background: var(--ink);
+  padding: 0.5rem;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

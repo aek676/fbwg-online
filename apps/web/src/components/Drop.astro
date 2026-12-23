@@ -1,0 +1,66 @@
+---
+// Our own players: a flame and a drop of water. The characters of the games belong to their authors.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"svg"> {
+  tone: "fire" | "water";
+}
+
+const { tone, ...attributes } = Astro.props;
+---
+
+<svg viewBox="-52 -82 104 146" aria-hidden="true" {...attributes}>
+  <g class="hop">
+    {
+      tone === "fire" ? (
+        <>
+          <path
+            class="outline"
+            fill="#ff4b1f"
+            d="M16-72C6-52 14-40 27-24S44 1 44 16a44 44 0 0 1-88 0C-44-2-36-16-34-34-27-28-23-21-21-14-18-40-6-62 16-72Z"
+          />
+          <path fill="#ff9a2e" d="M7-34C6-16 31 0 31 24a31 31 0 0 1-62 0C-31 0-8-12 7-34Z" />
+        </>
+      ) : (
+        <>
+          <path
+            class="outline"
+            fill="#2fb4ff"
+            d="M0-70C14-40 44-18 44 16a44 44 0 0 1-88 0C-44-18-14-40 0-70Z"
+          />
+          <path fill="#8fe0ff" d="M-14-22C-28-8-34 4-33 16c4-16 12-24 19-38Z" />
+        </>
+      )
+    }
+    <path fill="#0b0a04" d="M-14 8a6 9 0 1 0 .1 0ZM14 8a6 9 0 1 0 .1 0Z" />
+    <path fill="#fff" d="M-16 11a2.5 3 0 1 0 .1 0ZM12 11a2.5 3 0 1 0 .1 0Z" />
+  </g>
+</svg>
+
+<style>
+  svg {
+    overflow: visible;
+  }
+
+  .outline {
+    stroke: #0b0a04;
+    stroke-width: 9;
+    stroke-linejoin: round;
+    paint-order: stroke;
+  }
+
+  .hop {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: hop 0.5s ease-out infinite alternate;
+  }
+
+  @keyframes hop {
+    from {
+      transform: scale(1.07, 0.92);
+    }
+    to {
+      transform: translateY(-9px) scale(0.97, 1.05);
+    }
+  }
+</style>

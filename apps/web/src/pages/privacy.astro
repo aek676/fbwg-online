@@ -1,0 +1,48 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Privacy · FBWG Online"
+  description="The project has no server and collects nothing. What travels between the players, and who sees your IP address."
+>
+  <article class="wrap">
+    <h1>Privacy</h1>
+    <p>The project has no server and collects nothing.</p>
+
+    <h2>What travels while you play</h2>
+    <p>
+      What you press and the positions of the game go directly to the other player, encrypted. As in
+      any direct connection, the other player’s browser learns your IP address.
+    </p>
+
+    <h2>How the two browsers find each other</h2>
+    <p>
+      They use public Nostr relays, which only see encrypted messages and your IP address, and STUN
+      servers of Google and Cloudflare, which see your IP address.
+    </p>
+
+    <h2>The extension</h2>
+    <p>It stores nothing and only runs on the pages of the seven games.</p>
+    <p>
+      Those pages belong to GameDistribution, with their own ads and cookies, which the extension
+      does not change.
+    </p>
+
+    <h2>This website</h2>
+    <p>
+      It has no cookies and no analytics. It is hosted by GitHub Pages, which may log IP addresses.
+    </p>
+  </article>
+</Layout>
+
+<style>
+  article {
+    padding-block: 2rem 4rem;
+  }
+
+  h2 {
+    font-size: 1.35rem;
+    margin: 2.5rem 0 0.5rem;
+  }
+</style>

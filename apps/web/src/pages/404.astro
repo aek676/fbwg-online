@@ -1,0 +1,16 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Page not found · FBWG Online" description="This page does not exist." indexed={false}>
+  <div class="wrap">
+    <h1>Page not found</h1>
+    <p>There is no door here. <a href={import.meta.env.BASE_URL}>Go to the home page</a></p>
+  </div>
+</Layout>
+
+<style>
+  div {
+    padding-block: 3rem 6rem;
+  }
+</style>

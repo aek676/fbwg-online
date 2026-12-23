@@ -1,0 +1,79 @@
+---
+// A drawing of the Downloads folder after step 2: which of the two to choose in step 6.
+import Window from "./Window.astro";
+---
+
+<Window title="Downloads">
+  <div class="files" role="img" aria-label="The Downloads folder: choose the folder fbwg-online, not the one with a zipper">
+    <span>
+      <svg viewBox="0 0 48 40"><path fill="#b98a1c" d="M3 6h16l4 5h22v25H3z"></path><path fill="#ffd257" d="M3 14h42v22H3z"></path><path stroke="#6b5010" stroke-width="4" stroke-dasharray="3 3" d="M24 12v24"></path></svg>
+      fbwg-online<i>.zip</i>
+      <small>Has a zipper: not this one</small>
+    </span>
+    <span class="yes">
+      <svg viewBox="0 0 48 40"><path fill="#b98a1c" d="M3 6h16l4 5h22v25H3z"></path><path fill="#ffd257" d="M3 14h42v22H3z"></path></svg>
+      fbwg-online
+      <small>This folder</small>
+      <b>6</b>
+    </span>
+  </div>
+</Window>
+
+<style>
+  .files {
+    display: flex;
+    justify-content: space-evenly;
+    gap: 1rem;
+    padding: 1.1rem 0.75rem;
+    background: #fff;
+    color: #222;
+    font: 0.95rem/1.35 system-ui, sans-serif;
+    text-align: center;
+  }
+
+  span {
+    position: relative;
+    padding: 0.5rem 0.75rem;
+  }
+
+  svg {
+    display: block;
+    width: 3.4rem;
+    margin: 0 auto 0.25rem;
+  }
+
+  /* Windows usually hides it. */
+  i {
+    color: #999;
+    font-style: normal;
+  }
+
+  small {
+    display: block;
+    font-size: 0.85rem;
+    color: #666;
+  }
+
+  .yes {
+    border-radius: 8px;
+    outline: 4px solid #ff2d1a;
+  }
+
+  .yes small {
+    color: #c21807;
+    font-weight: 700;
+  }
+
+  b {
+    position: absolute;
+    right: -0.9rem;
+    bottom: -0.9rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #d11a0a;
+    color: #fff;
+    font: 800 1rem/1.55 var(--heading);
+  }
+</style>

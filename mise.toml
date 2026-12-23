@@ -13,7 +13,15 @@ PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/apps/extension/.cache/browsers"
 
 [tasks.check]
 description = "Check types, lint, format and unit tests"
-run = ["bun check -p apps/extension", "bun lint --max-warnings=0", "bun fmt --check", "bun test"]
+env = { ASTRO_TELEMETRY_DISABLED = "1" }
+run = [
+  "bun check -p apps/extension",
+  # Unlike `bun check`, it also reads the .astro files.
+  "cd apps/web && bun --bun astro check",
+  "bun lint --max-warnings=0",
+  "bun fmt --check",
+  "bun test",
+]
 
 [tasks.fix]
 description = "Repair lint problems and format"
@@ -23,6 +31,18 @@ run = ["bun lint --fix", "bun fmt"]
 description = "Build the extension into apps/extension/dist/"
 dir = "apps/extension"
 run = "bun scripts/build.ts"
+
+[tasks.web]
+description = "Start the website for development"
+dir = "apps/web"
+env = { ASTRO_TELEMETRY_DISABLED = "1" }
+run = "bun --bun astro dev"
+
+[tasks."web:build"]
+description = "Build the website into apps/web/dist/"
+dir = "apps/web"
+env = { ASTRO_TELEMETRY_DISABLED = "1" }
+run = "bun --bun astro build"
 
 [tasks.release]
 description = "Publish a new version of the extension (only GitHub Actions does this): [--dry-run]"

@@ -1,0 +1,98 @@
+---
+import { report } from "../data/links.ts";
+import Lever from "./Lever.astro";
+---
+
+<section class="wrap" aria-labelledby="problems">
+  <h2 id="problems">Common problems</h2>
+  <details>
+    <summary><Lever />FBWG Online does not appear in the list, or there is an error</summary>
+    <p>
+      Check that <b>Developer mode</b> is blue and choose the folder again. The right one has a file
+      called <b>manifest.json</b> inside: if you only see another folder, open it and choose that one.
+    </p>
+  </details>
+  <details>
+    <summary><Lever />“Your networks do not allow a direct connection”</summary>
+    <p>
+      Some networks, such as those of mobile phones, universities or companies, block it. Try another
+      network.
+    </p>
+  </details>
+  <details>
+    <summary><Lever />Firefox closes or crashes when the game opens</summary>
+    <p>
+      This happens with old graphics cards. Set <code>webgl.disabled</code> to <code>true</code> in
+      <code>about:config</code>. This affects every website, not only the games.
+    </p>
+  </details>
+  <details>
+    <summary><Lever />It asks to update the extension</summary>
+    <p>
+      One player has a version that is too old. That player has to download the latest one and
+      install it again.
+    </p>
+  </details>
+  <details>
+    <summary><Lever />The game page keeps loading</summary>
+    <p>Reload it.</p>
+  </details>
+  <p class="report">
+    Is your problem not here?
+    <a href={report}>Report a problem</a>. You need a free GitHub account and the report is public.
+  </p>
+</section>
+
+<style>
+  details {
+    max-width: 48rem;
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    background: #17160a;
+    margin-bottom: 0.75rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.5rem 1rem;
+    background: var(--bricks) var(--stone);
+    color: #fff;
+    font: 700 1.15rem/1.3 var(--heading);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::after {
+    content: "+";
+    margin-left: auto;
+    font-size: 1.8rem;
+    line-height: 1;
+  }
+
+  [open] summary::after {
+    content: "−";
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary:hover {
+    filter: brightness(1.15);
+  }
+
+  [open] summary {
+    border-bottom: 3px solid var(--ink);
+  }
+
+  details p {
+    margin: 0;
+    padding: 1rem 1.25rem;
+  }
+
+  .report {
+    margin-top: 1.5rem;
+  }
+</style>

@@ -1,0 +1,71 @@
+---
+// The frame of a browser window, around a picture or a drawing.
+interface Props {
+  title: string;
+  owner?: "Fireboy" | "Watergirl" | "Both";
+}
+
+const { title, owner } = Astro.props;
+---
+
+<div class:list={["window", { fireboy: owner === "Fireboy", watergirl: owner === "Watergirl" }]}>
+  <div class="bar" aria-hidden="true">
+    <i></i><i></i><i></i><span>{title}</span>
+    {owner && <b>{owner}</b>}
+  </div>
+  <slot />
+</div>
+
+<style>
+  .window {
+    --tone: var(--gold);
+    border: 3px solid var(--ink);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #17160a;
+    outline: 3px solid var(--tone);
+  }
+
+  .fireboy {
+    --tone: var(--fire);
+  }
+
+  .watergirl {
+    --tone: var(--water);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.6rem;
+    background: var(--stone);
+    border-bottom: 3px solid var(--ink);
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  i {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+
+  span {
+    margin-left: 0.4rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  b {
+    margin-left: auto;
+    flex: none;
+    padding: 0.05rem 0.6rem;
+    border-radius: 4px;
+    background: var(--tone);
+    color: var(--ink);
+    font: 800 0.85rem/1.5 var(--heading);
+  }
+</style>
