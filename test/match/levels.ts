@@ -2,7 +2,7 @@
 // Usage: bun levels.ts <ping ms> <jitter ms> <loss %> <game> [forest_01...]
 import type { Vec2 } from "../../src/game/types.ts";
 import type { Computer } from "./computers.ts";
-import type { World } from "./page.ts";
+import type { Place, World } from "./page.ts";
 import {
   a,
   args,
@@ -23,6 +23,8 @@ import {
 const BESIDE = ["ball", "box", "boxheavy", "boxmirror", "lever", "portal", "slider"];
 /** Nobody can touch these. */
 const FAR = ["beamer", "cover", "window"];
+/** What moves is seen a bit later in the other game, in seconds. */
+const LAG = 0.15;
 
 const computers = [a, b];
 const reached = { yes: 0, no: 0 };
@@ -33,21 +35,28 @@ const place = ({ page }: Computer, { x, y }: Vec2) =>
 function differences(one: World, other: World, max: number) {
   const found: string[] = [];
   const compare = (what: string, p: unknown, q: unknown) => {
-    const close = typeof p === "number" && typeof q === "number" ? Math.abs(p - q) <= max : p === q;
-    if (!close) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
+    if (p !== q) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
   };
   const all = (what: string, p: unknown[], q: unknown[]) => {
     compare(`${what} count`, p.length, q.length);
     p.forEach((value, i) => compare(`${what} ${i}`, value, q[i]));
   };
-  one.characters.forEach((p, i) => all(`character ${i}`, p, other.characters[i] ?? []));
+  const near = (what: string, p: Place, q: Place | undefined) => {
+    const margin = max + LAG * Math.max(p.speed, q?.speed ?? 0);
+    // Balls are round: their angle does not matter, and on ice they never stop spinning.
+    const far = p.at
+      .slice(0, what.startsWith("ball") ? 2 : 3)
+      .some((value, i) => !(Math.abs(value - (q?.at[i] ?? Number.NaN)) <= margin));
+    if (far) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
+  };
+  one.characters.forEach((p, i) => near(`character ${i}`, p, other.characters[i]));
   compare("object count", one.objects.length, other.objects.length);
   one.objects.forEach(({ type, state, bodies }, i) => {
     const twin = other.objects[i];
     const name = `${type} ${i}`;
     compare(`${name} type`, type, twin?.type);
     compare(`${name} state`, state, twin?.state);
-    bodies.forEach((p, j) => all(`${name} body ${j} (x, y, angle)`, p, twin?.bodies[j] ?? []));
+    bodies.forEach((p, j) => near(`${name} body ${j}`, p, twin?.bodies[j]));
   });
   all("diamond taken", one.taken, other.taken);
   all("diamond counts", one.diamonds, other.diamonds);

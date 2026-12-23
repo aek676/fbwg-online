@@ -11,10 +11,15 @@ interface HasBody {
   body?: { data?: { GetPosition(): Vec2 } };
 }
 
+export interface Place {
+  at: number[]; // x, y, angle
+  speed: number;
+}
+
 /** Everything that must end up equal in both games. */
 export interface World {
-  characters: number[][];
-  objects: { type: string; state: number; bodies: number[][] }[];
+  characters: Place[];
+  objects: { type: string; state: number; bodies: Place[] }[];
   taken: boolean[];
   diamonds: number[];
 }
@@ -87,9 +92,10 @@ export function installHelpers() {
     return joint ? [joint.GetBodyA()] : [];
   };
   const solid = (body: Body) => body as SolidBody;
-  const pose = (body: Body) => {
+  const placeOf = (body: Body): Place => {
     const { x, y } = body.GetPosition();
-    return [x, y, body.GetAngle()];
+    const { x: vx, y: vy } = body.GetLinearVelocity();
+    return { at: [x, y, body.GetAngle()], speed: Math.hypot(vx, vy) };
   };
   const partsOf = (type: string) =>
     helpers
@@ -176,11 +182,11 @@ export function installHelpers() {
     snapshot: () => {
       const { pers1, pers2, objects } = helpers.level();
       return {
-        characters: [pers1, pers2].map(({ body }) => pose(body.data)),
+        characters: [pers1, pers2].map(({ body }) => placeOf(body.data)),
         objects: objects.map((o) => ({
           type: o.options.type,
           state: o.state,
-          bodies: bodies(o).map(pose),
+          bodies: bodies(o).map(placeOf),
         })),
         taken: sync().diamonds.map((d) => d.taken),
         diamonds: [pers1, pers2].flatMap(({ data }) => [data.diamonds, data.silverDiamond]),
