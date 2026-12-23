@@ -47,8 +47,8 @@ function differences(one: World, film: World[], max: number) {
     }) ?? false;
   one.characters.forEach((_, i) => compare(`character ${i}`, (w) => w.characters[i], near));
   one.objects.forEach(({ type, bodies }, i) => {
-    // The state of a slider is a number with decimals.
-    const same = (p = Number.NaN, q = Number.NaN) => Math.abs(p - q) < 0.01;
+    // The state of a slider is a number with decimals, and some devices have none.
+    const same = (p?: number, q?: number) => p === q || Math.abs(Number(p) - Number(q)) < 0.01;
     compare(`${type} ${i} state`, (w) => w.objects[i]?.state, same);
     bodies.forEach((_, j) =>
       compare(`${type} ${i} body ${j} (x, y, angle)`, (w) => w.objects[i]?.bodies[j], near),
