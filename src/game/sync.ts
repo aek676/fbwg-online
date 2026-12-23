@@ -203,7 +203,7 @@ export class Sync implements TransportListener {
     if (!this.online) return;
 
     this.setupControls(level);
-    const parts = level.objects.flatMap(partsOf);
+    const parts = partsOf(level);
     this.shared = { parts, owners: new SharedObjects(parts.length, this.isHost) };
     this.diamonds = this.game.layers.underGround.children
       .filter((child): child is Diamond => child.grabbed !== undefined)
@@ -214,9 +214,11 @@ export class Sync implements TransportListener {
     const { world } = this.game.physics.box2d; // a new one in every level
     const step = world.Step;
     world.Step = (dt, ...iterations) => {
-      if (dt > 0) this.beforeStep(dt);
+      const time = this.clock.time(performance.now()); // what to show of the other player
+      if (time !== undefined && dt > 0) this.moveRemote(time, dt);
       step.call(world, dt, ...iterations);
-      this.afterStep();
+      if (time !== undefined) this.placeObjects(time);
+      this.send();
     };
   }
 
@@ -295,21 +297,13 @@ export class Sync implements TransportListener {
 
   // ---- Every frame ----
 
-  private beforeStep(dt: number) {
-    const time = this.clock.time(performance.now());
-    if (time === undefined) return;
+  private moveRemote(time: number, dt: number) {
     const goal = this.track.at(time);
-    if (goal) {
-      this.pressRemoteKeys(this.online && goal.late < 300 ? goal.keys : 0);
-      this.stats.frames++;
-      if (goal.late > 0) this.stats.late++;
-      this.drive(this.remote.body.data, goal, dt);
-    }
-    const { shared } = this;
-    shared?.parts.forEach(({ body }, index) => {
-      const target = shared.owners.target(index, time);
-      if (target) place(body, target);
-    });
+    if (!goal) return;
+    this.pressRemoteKeys(this.online && goal.late < 300 ? goal.keys : 0);
+    this.stats.frames++;
+    if (goal.late > 0) this.stats.late++;
+    this.drive(this.remote.body.data, goal, dt);
   }
 
   /** Moves a body with velocity, so that it still pushes what is in its way. */
@@ -334,14 +328,23 @@ export class Sync implements TransportListener {
     }
   }
 
-  private afterStep() {
+  /** After each step, so that what this copy worked out for them is not even seen. */
+  private placeObjects(time: number) {
+    const { shared } = this;
+    shared?.parts.forEach(({ body }, index) => {
+      const target = shared.owners.target(index, time);
+      if (target) place(body, target);
+    });
+  }
+
+  private send() {
     if (!this.online) return;
     const mine = touching(this.local.body.data);
     const theirs = touching(this.remote.body.data);
     const { shared } = this;
     const time = performance.now();
-    shared?.parts.forEach(({ siblings }, index) => {
-      const touched = (bodies: Set<Body>) => siblings.some((body) => bodies.has(body));
+    shared?.parts.forEach(({ handles }, index) => {
+      const touched = (bodies: Set<Body>) => handles.some((body) => bodies.has(body));
       shared.owners.touch(index, touched(mine), touched(theirs), time);
     });
     const { left, right, up } = this.local.cursors;

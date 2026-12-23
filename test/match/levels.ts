@@ -35,7 +35,9 @@ const place = ({ page }: Computer, { x, y }: Vec2) =>
 function differences(one: World, other: World, max: number) {
   const found: string[] = [];
   const compare = (what: string, p: unknown, q: unknown) => {
-    if (p !== q) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
+    // The state of a slider is a number with decimals.
+    const same = typeof p === "number" && typeof q === "number" ? Math.abs(p - q) < 0.01 : p === q;
+    if (!same) found.push(`${what}: ${JSON.stringify(p)} / ${JSON.stringify(q)}`);
   };
   const all = (what: string, p: unknown[], q: unknown[]) => {
     compare(`${what} count`, p.length, q.length);

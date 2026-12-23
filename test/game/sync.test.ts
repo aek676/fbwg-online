@@ -179,6 +179,28 @@ describe("Sync", () => {
     expect(snapshots.at(-1)?.objects.map(({ index }) => index)).toEqual([0, 1]);
   });
 
+  test("takes the mirrors of a slider with it, but not the other way round", () => {
+    const device = (type: string, group: number) => ({
+      body: { data: fakeBody() },
+      options: { type, properties: { group } },
+    });
+    const [slider, mirror, other] = [
+      device("slider", 1),
+      device("infinitemirror", 1),
+      device("infinitemirror", 2),
+    ];
+    const touching = (body: object) => {
+      const { sync, snapshots, play, step } = fakeGame(false, [slider, mirror, other]);
+      sync.onConnect();
+      play();
+      (sync.local.body.data as unknown as ReturnType<typeof fakeBody>).touched.push(body);
+      step();
+      return snapshots.at(-1)?.objects.map(({ index }) => index);
+    };
+    expect(touching(slider.body.data)).toEqual([0, 1]);
+    expect(touching(mirror.body.data)).toEqual([1]);
+  });
+
   test("leaves the level alone while the screen fades", () => {
     const { sync, game, play } = fakeGame(true);
     sync.onConnect();

@@ -45,7 +45,7 @@ export interface Diamond {
 /** Levers, boxes, platforms... */
 export interface Device {
   body?: { data?: Body };
-  options: { type: string };
+  options: { type: string; properties?: { group?: number } };
   state: number;
   // Some devices keep their bodies elsewhere.
   joint?: { GetBodyA(): Body };

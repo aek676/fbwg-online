@@ -1,22 +1,36 @@
 // What we do with the bodies of Box2D.
 import type { Pose } from "../net/protocol.ts";
-import type { Body, Device } from "./types.ts";
+import type { Body, Device, Level } from "./types.ts";
 
-/** A moving part of a device. The parts of one device change owner together. */
+/** Something that moves in a level. */
 export interface Part {
   body: Body;
-  siblings: Body[]; // all the parts of the device, this one too
+  handles: Body[]; // whoever touches one of them takes this part
 }
 
 /** What players move. The other devices follow from these, so each copy works them out alone. */
-const SHARED_DEVICES =
-  "ball box boxheavy boxmirror hanging lever platform pulley roman rotmirror slider".split(" ");
+const SHARED_DEVICE =
+  /^(ball|box(heavy|mirror)?|hanging|infinitemirror|lever|platform|pulley|roman|rotmirror|slider)$/;
 
-/** The parts of a device that both players have to share. */
-export function partsOf(device: Device): Part[] {
-  if (!SHARED_DEVICES.includes(device.options.type)) return [];
-  const siblings = bodiesOf(device);
-  return siblings.map((body) => ({ body, siblings }));
+// A ray of light reaches a sensor or not by the slightest turn of a mirror.
+const PRECISION = 0.0001;
+
+/** What both players have to share of a level, always in the same order. */
+export function partsOf({ objects }: Level): Part[] {
+  const shared = objects.filter(({ options }) => SHARED_DEVICE.test(options.type));
+  return shared.flatMap((device) => {
+    const handles = [device, ...slidersOf(device, objects)].flatMap(bodiesOf);
+    return bodiesOf(device).map((body) => ({ body, handles }));
+  });
+}
+
+/** What turns a mirror of the endless kind, which also gives way when somebody leans on it. */
+function slidersOf(device: Device, objects: Device[]) {
+  if (device.options.type !== "infinitemirror") return [];
+  const { group } = device.options.properties ?? {};
+  return objects.filter(
+    ({ options }) => options.type === "slider" && options.properties?.group === group,
+  );
 }
 
 function bodiesOf({ body, joint, platform, platform1, platform2 }: Device): Body[] {
@@ -31,7 +45,7 @@ export function place(body: Body, goal: Pose) {
   keepFromPortals(body);
   const now = body.GetPosition();
   const error = Math.hypot(goal.x - now.x, goal.y - now.y) + Math.abs(goal.angle - body.GetAngle());
-  if (error < 0.005) return;
+  if (error < PRECISION) return; // so that it can rest
   body.SetTransformXYRadians(goal.x, goal.y, goal.angle);
   body.SetLinearVelocity(new box2d.b2Vec2(goal.vx, goal.vy));
   body.SetAngularVelocity(0);
@@ -44,16 +58,9 @@ export function keepFromPortals(body: Body) {
 }
 
 export function poseOf(body: Body): Pose {
-  const round = (n: number) => Math.round(n * 1000) / 1000;
   const { x, y } = body.GetPosition();
-  const velocity = body.GetLinearVelocity();
-  return {
-    x: round(x),
-    y: round(y),
-    angle: round(body.GetAngle()),
-    vx: round(velocity.x),
-    vy: round(velocity.y),
-  };
+  const { x: vx, y: vy } = body.GetLinearVelocity();
+  return { x, y, angle: body.GetAngle(), vx, vy };
 }
 
 export function touching(body: Body): Set<Body> {
