@@ -162,7 +162,9 @@ function launcher(
     run.push("--env XDG_RUNTIME_DIR=/tmp");
     if (browser === "chromium") command.push("--ozone-platform=wayland");
   }
-  const screen = "(Xvfb :9 -screen 0 1280x800x24 &) && export DISPLAY=:9 && sleep 1";
+  const screen =
+    "(Xvfb :9 -screen 0 1280x800x24 &) && until [ -e /tmp/.X11-unix/X9 ]; do sleep 0.1; done" +
+    " && export DISPLAY=:9";
   const netem = `tc qdisc add dev eth0 root netem delay ${ping / 2}ms ${jitter}ms loss ${loss}%`;
   const setup = browser === "firefox" && !window ? `${netem} && ${screen}` : netem;
   const inside = `${setup} && exec ${command.join(" ")}`;
