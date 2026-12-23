@@ -18,7 +18,7 @@ The two browsers find each other with [Trystero](https://github.com/dmotz/tryste
 relays that only see encrypted messages.
 
 Unofficial fan project, not affiliated with the authors of the games. This
-repository contains no game files: the tests download them into `.cache/`.
+repository contains no game files: the tests download them into `apps/extension/.cache/`.
 
 ## Play
 
@@ -50,7 +50,9 @@ bun install                # installs the dependencies
 mise tasks                 # lists the tasks
 ```
 
-- `mise run build` builds the extension into `dist/`, ready for **Load unpacked**.
+The repository has a folder for each application: `apps/extension` is the browser extension.
+
+- `mise run build` builds the extension into `apps/extension/dist/`, ready for **Load unpacked**.
 - `mise run check` checks types, lint, format and unit tests, all with Bun. `mise run fix` repairs what it can.
 - `mise run match [ping] [jitter] [loss] [game]` plays an automatic match between two simulated
   computers. Games go by their number in the saga.
@@ -64,11 +66,11 @@ These four use Chromium. `BROWSERS=firefox` before the command changes it, and
 
 Only those four need anything else: Linux and [Podman](https://podman.io). If you don't have it,
 `mise bootstrap packages apply` installs it on Fedora, Debian and Ubuntu. Each simulated computer is
-a container, built the first time from `test/match/Containerfile`. `try` shows its windows on your
+a container, built the first time from `apps/extension/test/match/Containerfile`. `try` shows its windows on your
 Wayland session.
 
 Players with different versions can play together if they share the number `PROTOCOL` of
-`src/net/protocol.ts`, which has to increase with every change that breaks that.
+`apps/extension/src/net/protocol.ts`, which has to increase with every change that breaks that.
 
 Every merge into `main` publishes a new version by itself: `feat` commits raise the minor number and
 the rest raise the patch number. If the repository has the secrets `WEB_EXT_API_KEY` and
