@@ -26,7 +26,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: extension
-          path: dist/
+          path: apps/extension/dist/
           retention-days: 5
 
   # Plays a real match between two simulated computers.
@@ -47,8 +47,8 @@ jobs:
       # The game files and the Firefox of the tests. The image of the computers is built every time: caching it saves little.
       - uses: actions/cache@v6
         with:
-          path: .cache
-          key: game-${{ matrix.game }}-firefox-${{ contains(matrix.browsers, 'firefox') }}-${{ hashFiles('test/match/computers.ts', 'bun.lock') }}
+          path: apps/extension/.cache
+          key: game-${{ matrix.game }}-firefox-${{ contains(matrix.browsers, 'firefox') }}-${{ hashFiles('apps/extension/test/match/computers.ts', 'bun.lock') }}
       # The containers have no privileges to load it, and need it to delay their packets.
       - run: sudo modprobe sch_netem
       - run: mise run match 50 5 0.25 ${{ matrix.game }}

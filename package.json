@@ -1,14 +1,9 @@
 {
   "name": "fbwg-online",
   "private": true,
-  "type": "module",
   "description": "Online co-op for the Fireboy & Watergirl saga, directly between two browsers",
   "license": "MIT",
-  "dependencies": {
-    "trystero": "^0.27.0"
-  },
-  "devDependencies": {
-    "@types/bun": "^1.5.0",
-    "playwright-core": "^1.66.1"
-  }
+  "workspaces": [
+    "apps/*"
+  ]
 }

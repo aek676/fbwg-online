@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "fbwg-online",
+    },
+    "apps/extension": {
+      "name": "@fbwg-online/extension",
       "dependencies": {
         "trystero": "^0.27.0",
       },
@@ -14,6 +17,8 @@
     },
   },
   "packages": {
+    "@fbwg-online/extension": ["@fbwg-online/extension@workspace:apps/extension"],
+
     "@noble/secp256k1": ["@noble/secp256k1@3.3.0", "", {}, "sha512-CK4x4wbZ69I1EoRMb4gtKlRXUwcRliCyuXfdwv93zcj8a9Ghn0JO+Ro8DB8GF+b4wh8wQE7rD6/BMqSxg15VWQ=="],
 
     "@trystero-p2p/core": ["@trystero-p2p/core@0.27.0", "", {}, "sha512-8e85VEYLMOUSwBZDr9D+StbMrRYQRWn1egWvgdqHG1OwO//eZEwG9CvslY60D+Yqnq8XhkDobuIdXdBjNu/gnA=="],
