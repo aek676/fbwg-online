@@ -28,11 +28,11 @@ await a.page.click("#fbwg-online #create");
 let code: string | undefined;
 while (!code) {
   await Bun.sleep(100);
-  code = (await status())?.match(/Sala (\w+)/)?.[1];
+  code = (await status())?.match(/Room (\w+)/)?.[1];
 }
 await b.page.fill("#fbwg-online #code", code);
 await b.page.click("#fbwg-online #join");
-console.log("Ventana 1: Fireboy. Ventana 2: Watergirl. Cierra una para terminar.");
+console.log("Window 1: Fireboy. Window 2: Watergirl. Close one to finish.");
 await Promise.race([a, b].map(({ page }) => page.waitForEvent("close", { timeout: 0 })));
 await close().catch(() => {});
 process.exit(0);
