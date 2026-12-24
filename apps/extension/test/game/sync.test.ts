@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 
 import { Sync } from "../../src/game/sync.ts";
-import type { Game, Level } from "../../src/game/types.ts";
+import type { Game, Level, Temple } from "../../src/game/types.ts";
 import type { GameEvent, Snapshot } from "../../src/net/protocol.ts";
 import { fakeCharacter } from "./fakes.ts";
 
@@ -26,7 +26,7 @@ function fakeGame(isHost: boolean) {
     fading: false,
     states: { level: newLevel() },
     onStateChange: { add: (listener: (current: string) => void) => (onScreen = listener) },
-    add: jest.fn(),
+    add: jest.fn((_name: string, _state: unknown) => {}),
     fade: jest.fn(),
   };
   const game = {
@@ -34,7 +34,7 @@ function fakeGame(isHost: boolean) {
     layers: { underGround: { children: [] } },
     physics: { box2d: { paused: false, world: { Step(_: number) {} } } },
     currentTemple: undefined as object | undefined,
-    progress: { get: () => temples },
+    progress: { get: (): Temple[] => temples, setPlayed: jest.fn() },
     sound: { setDecodedCallback: jest.fn() },
     state,
   };
@@ -125,5 +125,28 @@ describe("Sync", () => {
     jest.advanceTimersByTime(100);
     expect(game.currentTemple).toBe(temples[1]);
     expect(game.state.fade).toHaveBeenCalledWith("level", true, false, { filename: "b" });
+  });
+
+  test("has the level menu ready before following from the main menu", () => {
+    const { sync, game } = fakeGame(false);
+    const tutorial = { filename: "a", initial: true };
+    const other = { filename: "b" };
+    game.progress.get = () => [{ levels: [tutorial, other] }];
+    sync.onConnect();
+    sync.onEvent({ type: "level", round: 1, file: "b" });
+    jest.advanceTimersByTime(100);
+    expect(game.state.add.mock.calls.map(([name]) => name)).toEqual(["levelMenu", "level"]);
+    // Otherwise the menu would open the tutorial by itself.
+    expect(game.progress.setPlayed.mock.calls).toEqual([[tutorial]]);
+  });
+
+  test("keeps the level menu that the game already has", () => {
+    const { sync, game } = fakeGame(false);
+    Object.assign(game.state.states, { levelMenu: {} });
+    sync.onConnect();
+    sync.onEvent({ type: "level", round: 1, file: "b" });
+    jest.advanceTimersByTime(100);
+    expect(game.state.add.mock.calls.map(([name]) => name)).toEqual(["level"]);
+    expect(game.progress.setPlayed).not.toHaveBeenCalled();
   });
 });

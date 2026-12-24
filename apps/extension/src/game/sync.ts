@@ -120,6 +120,7 @@ export class Sync implements TransportListener {
     if (current === "boot" || current === "load") return;
     if (current === "level" && !this.running && !rounds.waiting) return; // loading
     const inLevel = current === "level" || current === "endGame";
+    this.prepareMenu();
 
     if (destination.file === undefined) {
       if (inLevel) {
@@ -142,6 +143,23 @@ export class Sync implements TransportListener {
       }
       return;
     }
+  }
+
+  /**
+   * The game only adds the level menu when the player opens it. Whoever followed the
+   * other one from the main menu lacks it, and the game would hang on leaving the level.
+   */
+  private prepareMenu() {
+    const { state, config, progress } = this.game;
+    if (state.states.levelMenu || !progress) return;
+    const name = config?.hybridMenu ? "HybridMenu" : "LevelMenu";
+    state.add("levelMenu", requirejs(`States/LevelMenu/${name}`));
+    // The first time, the menu opens a tutorial by itself, unless it was played.
+    const temples = progress.get("temples");
+    const initial = temples.flatMap(({ levels }) => levels.filter((level) => level.initial));
+    const fifthGame = temples[1]?.levels.slice(0, 1) ?? []; // it has no initial levels
+    for (const level of initial.length ? initial : fifthGame)
+      if (!level.played) progress.setPlayed(level);
   }
 
   private restart(data: LevelData) {
