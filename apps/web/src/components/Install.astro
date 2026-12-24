@@ -2,8 +2,7 @@
 import type { ImageMetadata } from "astro";
 import chromeImage from "../assets/chrome.webp";
 import edgeImage from "../assets/edge.webp";
-import firefoxImage from "../assets/firefox.webp";
-import { download } from "../data/links.ts";
+import { download, firefoxDownload } from "../data/links.ts";
 import Downloads from "./Downloads.astro";
 import Picture, { type Mark } from "./Picture.astro";
 import Window from "./Window.astro";
@@ -63,29 +62,16 @@ const browsers: Browser[] = [
     },
   },
   { ...chrome, id: "brave", name: "Brave", address: "brave://extensions" },
-  {
-    id: "firefox",
-    name: "Firefox",
-    address: "about:debugging#/runtime/this-firefox",
-    steps: [
-      "Press <b>Load Temporary Add-on…</b>",
-      "In the window that opens, go to <b>Downloads</b>, open the folder <b>fbwg-online</b>, click on the file <b>manifest.json</b> and press <b>Open</b>.",
-    ],
-    result:
-      "Firefox forgets it when you close it, because Mozilla has not signed it yet: next time, repeat from step 3.",
-    picture: {
-      image: firefoxImage,
-      alt: "The page This Firefox, with the button Load Temporary Add-on on the right",
-      marks: [{ box: [44.7, 65.3, 48.7, 14.2], step: 5 }],
-    },
-  },
 ];
+
+/** Mozilla signs it, so Firefox installs it from the link, without the rest of the steps. */
+const firefox = { id: "firefox", name: "Firefox" };
 ---
 
 <div id="install">
   <div class="tabs" role="tablist" aria-label="Your browser" hidden>
     {
-      browsers.map(({ id, name }) => (
+      [...browsers, firefox].map(({ id, name }) => (
         <button type="button" role="tab" id={`tab-${id}`} aria-controls={`install-${id}`}>
           {name}
         </button>
@@ -151,6 +137,28 @@ const browsers: Browser[] = [
       </div>
     ))
   }
+  <div class="browser" id={`install-${firefox.id}`}>
+    <h4>{firefox.name}</h4>
+    <div>
+      <ol>
+        <li>
+          <a class="button" href={firefoxDownload}>Install the extension</a>
+          <br />
+          You need Firefox 140 or later, on a computer.
+        </li>
+        <li>
+          Firefox asks if you want to install it. Press <b>Continue to Installation</b> and then
+          <b>Add</b>.
+        </li>
+      </ol>
+      <p class="result">
+        It stays when you close Firefox. For a newer version, come back and press the button again. To
+        take it out, open the menu of Firefox, <b>Extensions and themes</b>. Does the button open an
+        error page? A new version may have just come out: try again in half an hour. For anything else,
+        look at <a href="#problems">Common problems</a>.
+      </p>
+    </div>
+  </div>
 </div>
 
 <script>
