@@ -126,5 +126,5 @@ declare global {
   const box2d: { b2Vec2: new (x: number, y: number) => Vec2 };
   const Phaser: { GAMES: (Game | null)[] };
   const PIXI: { CanvasMaskManager: { prototype: MaskManager } };
-  const requirejs: (module: string) => unknown;
+  const requirejs: { (module: string): unknown; defined(module: string): boolean };
 }

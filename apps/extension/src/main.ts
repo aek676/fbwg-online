@@ -1,4 +1,5 @@
 import "./amd-guard.ts"; // must run before the game loads
+import { ignoreUnpairedResumes, type LevelClock } from "./game/level-clock.ts";
 import { ignoreDestroyedMasks } from "./game/masks.ts";
 import { Sync } from "./game/sync.ts";
 import { PROTOCOL } from "./net/protocol.ts";
@@ -53,6 +54,14 @@ function play(panel: Panel, isHost: boolean, code: string) {
   }, 1000);
   window.fbwg = { sync, room };
 }
+
+// Also for who plays alone. The game defines its modules long before opening a level.
+const CLOCK = "States/Level/Clock";
+const waitForClock = setInterval(() => {
+  if (!("requirejs" in window) || !requirejs.defined(CLOCK)) return;
+  clearInterval(waitForClock);
+  ignoreUnpairedResumes((requirejs(CLOCK) as { prototype: LevelClock }).prototype);
+}, 100);
 
 addEventListener("DOMContentLoaded", () => {
   const panel = showPanel({
