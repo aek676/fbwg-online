@@ -37,6 +37,9 @@ export const newCode = () =>
     LETTERS.charAt(n % LETTERS.length),
   ).join("");
 
+export const isCode = (value: unknown): value is string =>
+  typeof value === "string" && value.length === 5 && [...value].every((l) => LETTERS.includes(l));
+
 interface Partner {
   link: Link;
   connected: boolean;
