@@ -1,6 +1,8 @@
 export interface Panel {
   status(text: string): void;
   hideSetup(): void;
+  /** Shows a button to return to the room where the player was. */
+  offerReturn(code: string, action: () => void): void;
 }
 
 interface Actions {
@@ -21,6 +23,7 @@ const HTML = `
   <div id="box">
     <div id="status">Play online</div>
     <div id="setup">
+      <button id="return" hidden></button>
       <button id="create">Create room</button>
       <input id="code" placeholder="Code" maxlength="5">
       <button id="join">Join</button>
@@ -55,6 +58,12 @@ export function showPanel(actions: Actions): Panel {
     status,
     hideSetup: () => {
       find("setup").hidden = true;
+    },
+    offerReturn: (code, action) => {
+      const button = find("return");
+      button.textContent = `Back to room ${code}`;
+      button.onclick = action;
+      button.hidden = false;
     },
   };
 }

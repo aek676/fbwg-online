@@ -73,6 +73,8 @@ export interface Device {
 
 export interface LevelData {
   filename: string;
+  initial?: boolean; // open from the beginning
+  played?: boolean;
 }
 
 export interface Level {
@@ -93,7 +95,7 @@ export interface Level {
   quit(): void;
 }
 
-interface Temple {
+export interface Temple {
   levels: LevelData[];
 }
 
@@ -102,7 +104,8 @@ export interface Game {
   gameConfig?: { canRevive?: boolean };
   currentTemple?: Temple;
   menuMusic?: { stop(): void };
-  progress?: { get(key: "temples"): Temple[] };
+  config?: { hybridMenu?: boolean }; // the fifth one has another level menu on computers
+  progress?: { get(key: "temples"): Temple[]; setPlayed(level: LevelData): void };
   time: { fps: number };
   layers: { underGround: { children: Partial<Diamond>[] } };
   physics: {
@@ -112,7 +115,7 @@ export interface Game {
   state: {
     current: string;
     fading?: boolean; // changing screen; the next one is not usable yet
-    states: { level: Level };
+    states: { level: Level; levelMenu?: unknown };
     onStateChange: { add(listener: (current: string) => void): void };
     add(name: string, state: unknown): void;
     fade(name: string, clearWorld: boolean, clearCache: boolean, data: LevelData): void;
@@ -123,5 +126,5 @@ declare global {
   const box2d: { b2Vec2: new (x: number, y: number) => Vec2 };
   const Phaser: { GAMES: (Game | null)[] };
   const PIXI: { CanvasMaskManager: { prototype: MaskManager } };
-  const requirejs: (module: string) => unknown;
+  const requirejs: { (module: string): unknown; defined(module: string): boolean };
 }
