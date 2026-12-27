@@ -1,6 +1,5 @@
 ---
-import "@fontsource-variable/alegreya";
-import "@fontsource-variable/cinzel";
+import { Font } from "astro:assets";
 
 import { repo, report } from "../data/links.ts";
 import "../styles/global.css";
@@ -27,6 +26,8 @@ const image = new URL(`${base}og.png`, Astro.site);
     <meta name="description" content={description} />
     {indexed ? <link rel="canonical" href={url} /> : <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#2b2a12" />
+    <Font cssVariable="--heading" preload />
+    <Font cssVariable="--body" preload />
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -41,6 +42,15 @@ const image = new URL(`${base}og.png`, Astro.site);
     <meta name="twitter:image" content={image} />
   </head>
   <body>
+    <script is:inline>
+      // Without this, the page starts with another font and then changes. On a slow network it does
+      // not wait more than a second.
+      document.body.style.visibility = "hidden";
+      Promise.race([
+        Promise.allSettled([...document.fonts].map((font) => font.load())),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]).then(() => (document.body.style.visibility = ""));
+    </script>
     <a class="skip" href="#main">Skip to the content</a>
     <header>
       <div class="wrap">

@@ -23,7 +23,7 @@ const { image, alt, marks } = Astro.props;
   {
     marks.map(({ box: [left, top, width, height], step }) => (
       <i style={`left:${left}%;top:${top}%;width:${width}%;height:${height}%`} aria-hidden="true">
-        {step && <b class={left < 50 ? "right" : undefined}>{step}</b>}
+        {step && <b class:list={{ right: left < 50, top: top + height > 85 }}>{step}</b>}
       </i>
     ))
   }
@@ -75,5 +75,11 @@ const { image, alt, marks } = Astro.props;
   .right {
     left: auto;
     right: -1.1rem;
+  }
+
+  /* The same next to the bottom edge. */
+  .top {
+    top: -1.3rem;
+    bottom: auto;
   }
 </style>

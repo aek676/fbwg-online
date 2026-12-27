@@ -158,13 +158,17 @@ try {
       return undefined;
     });
 
-  await step("guest reloads the page", async () => {
-    await guest.reload();
-    await waitFor(host, "reconnecting");
-    await open(guest, false);
-    await both("connected");
-    return undefined;
-  });
+  for (const [name, leaver, stayer, isHost] of [
+    ["guest reloads the page", guest, host, false],
+    ["host reloads the page", host, guest, true],
+  ] as const)
+    await step(name, async () => {
+      await leaver.reload();
+      await waitFor(stayer, "reconnecting");
+      await open(leaver, isHost);
+      await both("connected");
+      return undefined;
+    });
 
   await step("disconnect() sets the connection up again", async () => {
     const before = (await seen(guest)).connects;

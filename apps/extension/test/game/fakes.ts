@@ -9,7 +9,7 @@ class Vec2 {
     public y: number,
   ) {}
 }
-Object.assign(globalThis, { box2d: { b2Vec2: Vec2 }, requirejs: (module: string) => module });
+Object.assign(globalThis, { box2d: { b2Vec2: Vec2 }, requirejs: () => {} });
 
 export function fakeBody() {
   const position = { x: 0, y: 0 };

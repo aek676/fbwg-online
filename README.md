@@ -23,17 +23,17 @@ website shows a few pictures and a short video of the extension inside a game.
 
 ## Play
 
-1. Download [the latest `.zip`](https://github.com/aek676/fbwg-online/releases/latest/download/fbwg-online.zip)
-   and unzip it. To check that GitHub built it from this repository, run
-   `gh attestation verify fbwg-online.zip --repo aek676/fbwg-online`.
-2. Install it. Each player can use a different browser. If the versions are too different to play
-   together, the panel says who has to update.
-   - **Chrome, Edge, Brave…**: open `chrome://extensions`, turn on Developer mode, choose **Load
-     unpacked** and select the unzipped folder.
-   - **Firefox** (140 or later): open `about:debugging#/runtime/this-firefox`, choose **Load
-     Temporary Add-on** and select the `manifest.json` of the unzipped folder. Firefox forgets it when
-     it closes. If the version has an `.xpi`, open that file with Firefox instead: it stays.
-3. Open the same game and press Play. One player creates a room and the other joins
+1. Install the extension. Each player can use a different browser. If the versions are too different
+   to play together, the panel says who has to update.
+   - **Firefox** (140 or later): open
+     [the latest `.xpi`](https://github.com/aek676/fbwg-online/releases/latest/download/fbwg-online.xpi)
+     with it. Mozilla signs it some minutes after each version comes out.
+   - **Chrome, Edge, Brave…**: download
+     [the latest `.zip`](https://github.com/aek676/fbwg-online/releases/latest/download/fbwg-online.zip)
+     and unzip it. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
+     select the unzipped folder. To check that GitHub built it from this repository, run
+     `gh attestation verify fbwg-online.zip --repo aek676/fbwg-online`.
+2. Open the same game and press Play. One player creates a room and the other joins
    with the code.
 
 The player who creates the room is Fireboy. Both can use the arrows or A/W/D.

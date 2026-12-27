@@ -73,6 +73,8 @@ export interface Device {
 
 export interface LevelData {
   filename: string;
+  initial?: boolean; // open from the beginning
+  played?: boolean;
 }
 
 export interface Level {
@@ -93,17 +95,17 @@ export interface Level {
   quit(): void;
 }
 
-interface Temple {
+export interface Temple {
   levels: LevelData[];
 }
 
 export interface Game {
   paused: boolean;
-  config?: { hybridMenu?: boolean };
   gameConfig?: { canRevive?: boolean };
   currentTemple?: Temple;
   menuMusic?: { stop(): void };
-  progress?: { get(key: "temples"): Temple[] };
+  config?: { hybridMenu?: boolean }; // the fifth one has another level menu on computers
+  progress?: { get(key: "temples"): Temple[]; setPlayed(level: LevelData): void };
   time: { fps: number };
   layers: { underGround: { children: Partial<Diamond>[] } };
   physics: {
@@ -125,5 +127,5 @@ declare global {
   const box2d: { b2Vec2: new (x: number, y: number) => Vec2 };
   const Phaser: { GAMES: (Game | null)[] };
   const PIXI: { CanvasMaskManager: { prototype: MaskManager } };
-  const requirejs: (module: string) => unknown;
+  const requirejs: { (module: string): unknown; defined(module: string): boolean };
 }

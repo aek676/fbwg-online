@@ -10,7 +10,6 @@
   --fire: #ff6a3d;
   --water: #4fcbff;
   --goo: #3ddc1a;
-  --heading: "Cinzel Variable", serif;
   --bricks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48'%3E%3Cpath d='M0 1h96M0 25h96M24 1v24M72 25v24' stroke='%23000' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath d='M0 3h96M0 27h96' stroke='%23fff' stroke-opacity='.035' stroke-width='2'/%3E%3C/svg%3E");
   --gutter: clamp(1rem, 4vw, 2rem);
   color-scheme: dark;
@@ -34,9 +33,7 @@ body {
   margin: 0;
   background: var(--bricks) var(--wall);
   color: var(--text);
-  font:
-    1.25rem/1.5 "Alegreya Variable",
-    serif;
+  font: 1.25rem/1.5 var(--body);
   /* Without this, 111 looks like III. */
   font-variant-numeric: lining-nums;
   overflow-wrap: break-word;
