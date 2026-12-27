@@ -99,6 +99,7 @@ interface Temple {
 
 export interface Game {
   paused: boolean;
+  config?: { hybridMenu?: boolean };
   gameConfig?: { canRevive?: boolean };
   currentTemple?: Temple;
   menuMusic?: { stop(): void };
@@ -112,7 +113,8 @@ export interface Game {
   state: {
     current: string;
     fading?: boolean; // changing screen; the next one is not usable yet
-    states: { level: Level };
+    overlay?: { kill(): void }; // the black of the last fade
+    states: { level: Level; levelMenu?: unknown };
     onStateChange: { add(listener: (current: string) => void): void };
     add(name: string, state: unknown): void;
     fade(name: string, clearWorld: boolean, clearCache: boolean, data: LevelData): void;

@@ -24,13 +24,15 @@ function fakeGame(isHost: boolean) {
   const state = {
     current: "menu",
     fading: false,
-    states: { level: newLevel() },
+    overlay: { kill: jest.fn() },
+    states: { level: newLevel(), levelMenu: undefined as object | undefined },
     onStateChange: { add: (listener: (current: string) => void) => (onScreen = listener) },
     add: jest.fn(),
     fade: jest.fn(),
   };
   const game = {
     paused: false,
+    config: undefined as { hybridMenu: boolean } | undefined,
     layers: { underGround: { children: [] } },
     physics: { box2d: { paused: false, world: { Step(_: number) {} } } },
     currentTemple: undefined as object | undefined,
@@ -57,7 +59,11 @@ function fakeGame(isHost: boolean) {
     sync.onEvent({ type: "ready", round: sync.round });
   };
   const step = () => game.physics.box2d.world.Step(1 / 60);
-  return { sync, game, snapshots, events, play, step };
+  const open = (screen: string) => {
+    state.current = screen;
+    onScreen(screen);
+  };
+  return { sync, game, snapshots, events, play, step, open };
 }
 
 describe("Sync", () => {
@@ -125,5 +131,33 @@ describe("Sync", () => {
     jest.advanceTimersByTime(100);
     expect(game.currentTemple).toBe(temples[1]);
     expect(game.state.fade).toHaveBeenCalledWith("level", true, false, { filename: "b" });
+  });
+
+  test("prepares the level menu for a player who has never opened it", () => {
+    const { sync, game, play } = fakeGame(false);
+    const { state } = game;
+    sync.onConnect();
+    play();
+    expect(state.add).toHaveBeenCalledWith("levelMenu", "States/LevelMenu/LevelMenu");
+
+    state.add.mockClear();
+    state.states.levelMenu = {};
+    play();
+    expect(state.add).not.toHaveBeenCalled();
+  });
+
+  test("prepares the menu that the fifth game uses on computers", () => {
+    const { game, play } = fakeGame(true);
+    game.config = { hybridMenu: true };
+    play();
+    expect(game.state.add).toHaveBeenCalledWith("levelMenu", "States/LevelMenu/HybridMenu");
+  });
+
+  test("uncovers the screen for finishing the whole game", () => {
+    const { game, open } = fakeGame(true);
+    open("levelMenu");
+    expect(game.state.overlay.kill).not.toHaveBeenCalled();
+    open("gameComplete");
+    expect(game.state.overlay.kill).toHaveBeenCalledTimes(1);
   });
 });

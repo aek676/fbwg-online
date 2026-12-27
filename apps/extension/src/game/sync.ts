@@ -87,6 +87,7 @@ export class Sync implements TransportListener {
     this.running = false;
     this.shared = undefined;
     if (current === "level") {
+      this.prepareMenu();
       const following = this.rounds.openLevel();
       const level = this.level;
       const start = level.startLevel;
@@ -99,7 +100,19 @@ export class Sync implements TransportListener {
       if (!following) setTimeout(() => this.rounds.announce(this.level.levelData.filename));
     } else if (current === "levelMenu") {
       this.rounds.openMenu();
+    } else if (current === "gameComplete") {
+      // The menu opens this screen while it is still fading in. That stops the fade,
+      // and its black overlay would hide everything for ever.
+      this.game.state.overlay?.kill();
     }
+  }
+
+  /** The game hangs when it leaves a level if the level menu has never been opened. */
+  private prepareMenu() {
+    const { config, state } = this.game;
+    if (state.states.levelMenu) return;
+    const name = config?.hybridMenu ? "HybridMenu" : "LevelMenu"; // only the fifth game has both
+    state.add("levelMenu", requirejs(`States/LevelMenu/${name}`));
   }
 
   private attach(level: Level) {
