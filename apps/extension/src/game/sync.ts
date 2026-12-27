@@ -99,6 +99,10 @@ export class Sync implements TransportListener {
       if (!following) setTimeout(() => this.rounds.announce(this.level.levelData.filename));
     } else if (current === "levelMenu") {
       this.rounds.openMenu();
+    } else if (current === "gameComplete") {
+      // The menu opens this screen while it is still fading in. That stops the fade,
+      // and its black overlay would hide everything for ever.
+      this.game.state.overlay?.kill();
     }
   }
 

@@ -115,6 +115,7 @@ export interface Game {
   state: {
     current: string;
     fading?: boolean; // changing screen; the next one is not usable yet
+    overlay?: { kill(): void }; // the black of the last fade
     states: { level: Level; levelMenu?: unknown };
     onStateChange: { add(listener: (current: string) => void): void };
     add(name: string, state: unknown): void;

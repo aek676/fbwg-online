@@ -24,6 +24,7 @@ function fakeGame(isHost: boolean) {
   const state = {
     current: "menu",
     fading: false,
+    overlay: { kill: jest.fn() },
     states: { level: newLevel() },
     onStateChange: { add: (listener: (current: string) => void) => (onScreen = listener) },
     add: jest.fn((_name: string, _state: unknown) => {}),
@@ -57,7 +58,11 @@ function fakeGame(isHost: boolean) {
     sync.onEvent({ type: "ready", round: sync.round });
   };
   const step = () => game.physics.box2d.world.Step(1 / 60);
-  return { sync, game, snapshots, events, play, step };
+  const open = (screen: string) => {
+    state.current = screen;
+    onScreen(screen);
+  };
+  return { sync, game, snapshots, events, play, step, open };
 }
 
 describe("Sync", () => {
@@ -148,5 +153,13 @@ describe("Sync", () => {
     jest.advanceTimersByTime(100);
     expect(game.state.add.mock.calls.map(([name]) => name)).toEqual(["level"]);
     expect(game.progress.setPlayed).not.toHaveBeenCalled();
+  });
+
+  test("uncovers the screen for finishing the whole game", () => {
+    const { game, open } = fakeGame(true);
+    open("levelMenu");
+    expect(game.state.overlay.kill).not.toHaveBeenCalled();
+    open("gameComplete");
+    expect(game.state.overlay.kill).toHaveBeenCalledTimes(1);
   });
 });
